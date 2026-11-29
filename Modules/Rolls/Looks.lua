@@ -167,6 +167,10 @@ function RollLooks.Changed()
 	if ns.Rolls.Module and ns.Rolls.Module:IsActive() then
 		ns.Rolls.Module.RedrawAll()
 	end
+	-- The moved game frames' scale.
+	if ns.RollFrames and ns.RollFrames:IsActive() then
+		ns.RollFrames.Apply()
+	end
 end
 ns.Bus:On("LookChanged", RollLooks, function(_, kind)
 	if kind == "rolls" then

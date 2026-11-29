@@ -85,25 +85,43 @@ local function updateAnchor()
 	end
 end
 
--- The game's frames on our place, as the game stacks them.
+-- The game frames' scale while they are moved: the Roll Panel's look's (the
+-- panel goes with the frame). In the game's own layout they stand a slot
+-- apart whatever their scale, so a bigger frame would cover the next: there
+-- they keep the game's scale.
+function RollFrames.Scale()
+	return ns.Rolls.Looks.Panel().panel.frameScale / 100
+end
+
+-- The game's frames on our place, as the game stacks them, at the look's
+-- scale: the offsets are the frames' own, so they stack a scaled slot apart.
 function RollFrames.Apply()
 	updateAnchor()
 	if not RollFrames.Moved() then
+		for _, slot in ipairs(Compat.GetGameRollSlots()) do
+			if slot.frame:GetScale() ~= 1 then
+				slot.frame:SetScale(1)
+			end
+		end
 		return
 	end
+	local scale = RollFrames.Scale()
 	for _, slot in ipairs(Compat.GetGameRollSlots()) do
+		slot.frame:SetScale(scale)
 		slot.frame:ClearAllPoints()
 		slot.frame:SetPoint("CENTER", RollFrames.frame, "BOTTOM", 0, RollFrames.SLOT * (slot.slot - 0.5))
 	end
 end
 
--- The game's frames back on the game's place, as its layout puts them.
+-- The game's frames back on the game's place, as its layout puts them, at
+-- the game's scale.
 function RollFrames.Restore()
 	local container = Compat.GetGameRollContainer()
 	if not container then
 		return
 	end
 	for _, slot in ipairs(Compat.GetGameRollSlots()) do
+		slot.frame:SetScale(1)
 		slot.frame:ClearAllPoints()
 		slot.frame:SetPoint("CENTER", container, "BOTTOM", 0, RollFrames.SLOT * (slot.slot - 0.5))
 	end

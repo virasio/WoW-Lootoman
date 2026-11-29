@@ -154,6 +154,8 @@ end
 function Lookalike.Place(card, slot)
 	card.frame:ClearAllPoints()
 	local anchor = Lookalike.anchor
+	-- On the moved frames' place, at their scale, as the game's frames will be.
+	card.frame:SetScale(anchor and ns.RollFrames and ns.RollFrames.Scale() or 1)
 	if not anchor then
 		local container = Compat.GetGameRollContainer()
 		if container and container.GetBottom and container:GetBottom() then

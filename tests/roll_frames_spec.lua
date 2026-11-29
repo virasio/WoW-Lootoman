@@ -100,6 +100,30 @@ describe("moving the game's roll frames", function()
 		assert.equals(frames[1], ns.Rolls.Module.PanelOf(frames[1]).frame.points[1][2])
 	end)
 
+	it("scales the frames from the Roll Panel's look while they are moved, stacked a scaled slot apart, and only then", function()
+		local Looks = ns.Rolls.Looks
+		Looks.Set("Default", "panel", "frameScale", 150)
+		Test.LayOutGameRolls()
+		-- Not moved: the game's layout and scale.
+		assert.same({ 1, { "CENTER", container, "BOTTOM", 0, 50 } }, { frames[1]:GetScale(), frames[1].points[#frames[1].points] })
+		lib.Drag(RollFrames.frame, "BOTTOMLEFT", 300, 400)
+		Test.LayOutGameRolls()
+		-- The offsets are the frames' own: at 1.5 they stand 150 apart on screen.
+		assert.same({ 1.5, 1.5 }, { frames[1]:GetScale(), frames[2]:GetScale() })
+		assert.same({ "CENTER", RollFrames.frame, "BOTTOM", 0, 150 }, frames[2].points[#frames[2].points])
+		-- The look changes: at once.
+		Looks.Set("Default", "panel", "frameScale", 80)
+		assert.equals(0.8, frames[1]:GetScale())
+		-- Back on the game's place: its scale too.
+		ns.Modules:SetEnabled("RollFrames", false)
+		assert.equals(1, frames[1]:GetScale())
+		-- The look-alikes in Edit Mode follow the scale on the moved place.
+		ns.Modules:SetEnabled("RollFrames", true)
+		lib.Fire("enter")
+		assert.equals(0.8, RollFrames.Cards()[1].frame:GetScale())
+		lib.Fire("exit")
+	end)
+
 	it("keeps a place per Edit Mode layout, and gives the game its place back on a reset", function()
 		lib.Drag(RollFrames.frame, "BOTTOMLEFT", 300, 400)
 		lib.SetLayout("Classic")
