@@ -42,6 +42,7 @@ Data\Forever\Rolls.lua [AllowLoadGameType camelot][ExcludeLoadGameType standard,
 
 Core\Init.lua
 Core\Text.lua
+Core\LookParts.lua
 Core\EventBus.lua
 Core\Migrations.lua
 Core\Storage.lua
