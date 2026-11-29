@@ -137,6 +137,20 @@ describe("the ninja rules window", function()
 		end
 		assert.is_true(found.region:GetChecked())
 		assert.is_true(page.ninjaRules:IsEnabled())
+		-- Without the history, a grey line under it says what it judges then.
+		local warning
+		for _, item in ipairs(page.items) do
+			if item.region == page.historyWarning then
+				warning = item
+			end
+		end
+		assert.same({ true, "Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time." },
+			{ warning.hidden, page.historyWarning:GetText() })
+		ns.Storage:Set("Rolls", "history", false)
+		page:Refresh()
+		assert.is_false(warning.hidden)
+		ns.Storage:Set("Rolls", "history", true)
+		page:Refresh()
 		-- With the detection off, the button is greyed, and so are the window's checks.
 		ns.Storage:Set("Rolls", "ninja", false)
 		page:Refresh()

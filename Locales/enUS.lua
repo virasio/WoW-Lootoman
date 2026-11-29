@@ -633,4 +633,7 @@ ns.Locales.AddEnglish({
 	"Every roll in your group goes into the roll history: who chose what, who won and with which button.",
 	"Detect Ninja Looters (Beta)",
 	"Ninja Rules (Beta)",
+
+	-- Modules/Rolls/Rolls.lua (1.0, the detection without the history)
+	"Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time.",
 })

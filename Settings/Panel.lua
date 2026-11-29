@@ -171,6 +171,21 @@ function MainPage:Add(kind, region, height, options)
 	return region
 end
 
+-- A grey line of text, wrapped to the page's width, such as a warning under
+-- an option; shown only while visible() says so. options: indent, visible,
+-- gap.
+function MainPage:AddNote(text, options)
+	options = options or {}
+	local note = self:Area():CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	note:SetJustifyH("LEFT")
+	note:SetWordWrap(true)
+	note:SetText(text)
+	return self:Add("note", note, 0, { indent = (options.indent or 0) + Panel.LABEL_X, text = text, visible = options.visible,
+		gap = options.gap or 2, wide = true, measure = function()
+			return math.ceil(note:GetStringHeight())
+		end })
+end
+
 function MainPage:AddDivider()
 	local divider = self:Area():CreateTexture(nil, "ARTWORK")
 	divider:SetAtlas("Options_HorizontalDivider", true)

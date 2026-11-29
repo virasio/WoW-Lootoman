@@ -156,6 +156,12 @@ local Rolls = ns.Modules:Register({
 				button:SetEnabled(ns.Storage:Get("Rolls", "ninja") == true)
 			end)
 			page.ninjaRules = button
+			-- Without the history it judges less: a grey line under it says so.
+			page.historyWarning = page:AddNote(
+				L["Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time."],
+				{ indent = indent, visible = function()
+					return ns.Storage:Get("Rolls", "history") ~= true
+				end })
 		end },
 	},
 	-- What profile texts may hold for the choices of the Ninja Rules window.

@@ -161,6 +161,33 @@ describe("ninja detection", function()
 		end
 	end)
 
+	it("judges only the classes' rules without the roll history: nothing chosen before, no last time", function()
+		earlier(CLOTH, { player("Brina", "MAGE", 0) })
+		for _ = 1, 3 do
+			earlier(RING, { player("Corvin", "ROGUE", 0) })
+		end
+		ns.Storage:Set("Rolls", "history", false)
+		local panel = roll(MAIL, { player("Brina", "MAGE", 0), player("Corvin", "ROGUE", 0) })
+		-- The mail is no mage's armor; the greed on cloth before, and the
+		-- rogue's needs before, are not known.
+		assert.same({ "Mail: not a Mage's armor (BoE)" }, line(panel, "Brina").player.notes)
+		assert.same({ "Mail: not a Rogue's armor (BoE)" }, line(panel, "Corvin").player.notes)
+	end)
+
+	it("brings back no mark from the last group without the roll history", function()
+		for _ = 1, 4 do
+			earlier(RING, { player("Corvin", "ROGUE", 0) })
+		end
+		ns.Rolls.Groups.Left(1, nil)
+		Test.state.serverTime = Test.state.serverTime + 86400
+		ns.Rolls.Groups.Joined(1, "Party-2")
+		ns.Storage:Set("Rolls", "history", false)
+		local panel = roll(CLOTH, { player("Corvin", "ROGUE", 0) })
+		for _, note in ipairs(line(panel, "Corvin").player.notes) do
+			assert.not_matches("^Last time", note)
+		end
+	end)
+
 	it("judges stats once the game has loaded them, listening for the item only while it waits", function()
 		Test.state.items[200].statsPending = true
 		local panel = roll(RING, { player("Torg", "WARRIOR", 0) })

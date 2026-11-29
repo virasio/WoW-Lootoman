@@ -626,4 +626,7 @@ ns.Locales.AddTranslation("ruRU", {
 	["Every roll in your group goes into the roll history: who chose what, who won and with which button."] = "Каждый розыгрыш в группе попадает в историю розыгрышей: кто что выбрал, кто выиграл и какой кнопкой.",
 	["Detect Ninja Looters (Beta)"] = "Определять ниндзя-лутеров (бета)",
 	["Ninja Rules (Beta)"] = "Правила ниндзя (бета)",
+
+	-- Modules/Rolls/Rolls.lua (1.0, the detection without the history)
+	["Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time."] = "Без истории розыгрышей учитываются только характеристики и тип предмета; с ней — ещё и что игрок нидил в группе и в прошлый раз.",
 })

@@ -210,7 +210,11 @@ function Marks.Add(view, context)
 	end
 	context = context or {}
 	local history = context.history or History
-	local group = context.group or history.Open()
+	-- Without the roll history (the demo has its own), only the classes'
+	-- rules are judged: what a player chose before in the group, and last
+	-- time, are not known.
+	local withHistory = context.history ~= nil or setting("history") == true
+	local group = withHistory and (context.group or history.Open()) or nil
 	local factsOf = context.facts or Marks.Facts
 	local preset = Need.Preset(setting("strictness"))
 	local item = factsOf(view.link)
@@ -241,7 +245,7 @@ function Marks.Add(view, context)
 			local ruleReasons = item and Need.Judge(item, { class = player.class, level = player.level }, rules, checks()) or {}
 			local before = group and judged(history.Choices(group, player.guid, key), player, factsOf) or {}
 			local boeReason
-			if setting("checkBoE") and item and item.bindType == Marks.BOE and #ruleReasons > 0 then
+			if withHistory and setting("checkBoE") and item and item.bindType == Marks.BOE and #ruleReasons > 0 then
 				boeReason = Need.BoEReason(before, preset)
 			end
 			for _, reason in ipairs(ruleReasons) do
@@ -252,13 +256,13 @@ function Marks.Add(view, context)
 			end
 			local sofar = { unpack(before) }
 			sofar[#sofar + 1] = { state = player.state }
-			if setting("checkEverything") then
+			if withHistory and setting("checkEverything") then
 				local needy, count, total = Need.NeedsEverything(sofar, preset)
 				if needy then
 					reasons[#reasons + 1] = { reason = { kind = "everything", needs = count, total = total } }
 				end
 			end
-			if setting("checkLastTime") and player.guid and not Need.Fair(sofar, preset) then
+			if withHistory and setting("checkLastTime") and player.guid and not Need.Fair(sofar, preset) then
 				local last = lastTime(player, history, group, preset, factsOf)
 				if last then
 					reasons[#reasons + 1] = { reason = last }
