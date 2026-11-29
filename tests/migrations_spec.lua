@@ -280,6 +280,20 @@ describe("migrations", function()
 		assert.same({ schema = 3, done = true }, data)
 	end)
 
+	it("gives a look of 0.7 a free name when a profile is called as the profile Default's look", function()
+		local db = Migrations.Run(Migrations.account, { schema = 4, profiles = {
+			Default = { modules = { Rolls = { windowOpacity = 40 }, Highlights = { intensity = 50 } } },
+			["default profile"] = { modules = { Rolls = { windowOpacity = 60 }, Highlights = { intensity = 70 } } },
+		}, profileKeys = {}, global = {} })
+		local rolls, highlights = db.sections.rollLooks, db.sections.highlightLooks
+		assert.same({ 40, 60 }, { rolls["Default Profile"].window.box.opacity, rolls["default profile 2"].window.box.opacity })
+		assert.same({ 50, 70 }, { highlights["Default Profile"].sparkles.intensity, highlights["default profile 2"].sparkles.intensity })
+		local other = db.profiles["default profile"].modules
+		assert.same({ "Default Profile", "default profile 2", "Default Profile", "default profile 2" }, {
+			db.profiles.Default.modules.Rolls.windowLook, other.Rolls.windowLook,
+			db.profiles.Default.modules.Highlights.look, other.Highlights.look })
+	end)
+
 	it("leaves the data untouched when a step fails, and reports the error once", function()
 		local ns = Loader.LoadAddon()
 		local steps = {

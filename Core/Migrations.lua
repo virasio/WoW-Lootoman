@@ -15,6 +15,27 @@ local function ensureTable(parent, key)
 	return parent[key]
 end
 
+-- A look's name not taken yet in a section of looks, regardless of case as
+-- the store of looks compares names: the name itself, or "Name 2", "Name 3",
+-- …, within the longest name a look may have (48 characters).
+local function freeLookName(looks, name)
+	local Text = ns.Text
+	local taken = {}
+	for existing in pairs(looks) do
+		if type(existing) == "string" then
+			taken[Text.FoldCase(existing)] = true
+		end
+	end
+	name = Text.Truncate(name, 48)
+	local candidate, number = name, 1
+	while taken[Text.FoldCase(candidate)] do
+		number = number + 1
+		local suffix = (" %d"):format(number)
+		candidate = Text.Truncate(name, 48 - #suffix):gsub("%s+$", "") .. suffix
+	end
+	return candidate
+end
+
 -- LootomanDB
 Migrations.account = {
 	-- 1: profiles (with Default), the profile of each character, account-wide settings.
@@ -177,8 +198,10 @@ end
 -- (its modules table, or a text's) as a roll look the profile's window uses:
 -- the window's box with that opacity, and without the game's frame when it
 -- had no border. A profile with both at their defaults needs none; profiles
--- with the same ones share one look, named lookName after the first of them.
--- db: what holds the account's sections (saved data, or a text's own).
+-- with the same ones share one look, named lookName after the first of them
+-- (with a number when another look has that name: a profile may be called
+-- what the profile Default's look is). db: what holds the account's
+-- sections (saved data, or a text's own).
 function Migrations.RollLookFrom(db, lookName, modules)
 	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
 	if not rolls then
@@ -204,7 +227,7 @@ function Migrations.RollLookFrom(db, lookName, modules)
 			end
 		end
 		if not found then
-			found = lookName
+			found = freeLookName(looks, lookName)
 			looks[found] = { window = { box = box } }
 		end
 		rolls.windowLook = found
@@ -256,8 +279,8 @@ local HIGHLIGHT_DEFAULTS = {
 -- text. A number out of its range is brought into it; another value a look
 -- cannot hold the look leaves for its default. A profile with every value
 -- at its default needs none; profiles with the same values share one look,
--- named lookName after the first of them. db and modules as for
--- Migrations.RollLookFrom.
+-- named lookName after the first of them, with a number when it is taken.
+-- db and modules as for Migrations.RollLookFrom.
 function Migrations.HighlightLookFrom(db, lookName, modules)
 	local highlights = type(modules.Highlights) == "table" and modules.Highlights or nil
 	if not highlights then
@@ -296,7 +319,7 @@ function Migrations.HighlightLookFrom(db, lookName, modules)
 			end
 		end
 		if not found then
-			found = lookName
+			found = freeLookName(looks, lookName)
 			looks[found] = look
 		end
 		highlights.look = found
