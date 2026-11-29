@@ -34,12 +34,20 @@ describe("the roll look window", function()
 		local frame = Window.window
 		assert.same({ "Loot Rolls Window Look: Default", "Window", "Panel", "Texts", "Lines" },
 			{ frame.title, frame.tab1.text, frame.tab2.text, frame.tab3.text, frame.tab4.text })
-		-- A made-up roll to choose on, with its buttons and its timer, and a chosen one.
+		-- A group's made-up roll to choose on, with its buttons and its timer; under the line a chosen one and a raid's.
 		local rows = frame.sampleRows
 		assert.same({ true, true, true }, { rows[1].frame:IsShown(), rows[1].buttons[1]:IsShown(), rows[1].timer:IsShown() })
-		assert.same({ true, false }, { rows[2].frame:IsShown(), rows[2].buttons[1]:IsShown() })
-		-- The game's roll frame's look-alike, its panel beside it.
-		assert.equals(frame.sampleCard.frame, frame.samplePanel.frame.points[1][2])
+		assert.same({ true, false, true, false }, { rows[2].frame:IsShown(), rows[2].buttons[1]:IsShown(), rows[3].frame:IsShown(),
+			rows[3].buttons[1]:IsShown() })
+		assert.is_true(frame.sampleWindow.line.shown)
+		assert.matches("^Need: ", rows[3].panel.lines[2].text:GetText())
+		-- The game's roll frame's look-alikes, a group's and a raid's, a slot apart, each with its panel beside it.
+		local cards, panels = frame.sampleCards, frame.samplePanels
+		assert.same({ cards[1].frame, cards[2].frame }, { panels[1].frame.points[1][2], panels[2].frame.points[1][2] })
+		assert.same({ "TOP", cards[1].frame, "TOP", 0, -ns.RollFrames.SLOT }, cards[2].frame.points[1])
+		-- A line per player in the group's panel; the raid's short lines.
+		assert.is_nil(panels[1].lines[1].text:GetText():match("^Need: "))
+		assert.matches("^Need: ", panels[2].lines[2].text:GetText())
 	end)
 
 	it("changes the look from its controls, the samples and the real window following", function()
@@ -52,12 +60,32 @@ describe("the roll look window", function()
 		local side = control("panel", "side")
 		Loader.ui.OpenMenu(side.choice).entries[2].setSelected("left")
 		assert.equals("left", Looks.Value("Default", "panel", "side"))
-		assert.equals("RIGHT", Window.window.samplePanel.frame.points[1][1])
+		assert.same({ "RIGHT", "RIGHT" }, { Window.window.samplePanels[1].frame.points[1][1], Window.window.samplePanels[2].frame.points[1][1] })
 		-- What greys what: a line border's colour only with a line.
 		local borderColor = control("panel.box", "borderColor")
 		assert.is_true(borderColor.swatch.enabled)
 		Looks.Set("Default", "panel.box", "border", "none")
 		assert.is_false(borderColor.swatch.enabled)
+	end)
+
+	it("puts the look-alikes under the window, or beside it where the samples have room, the rows in the look's order", function()
+		Window.Open()
+		local frame = Window.window
+		local sample, first = frame.sampleWindow, frame.sampleCards[1].frame
+		assert.same({ "TOPLEFT", sample, "BOTTOMLEFT", 0, -24 }, first.points[1])
+		Window.shell:SetWide(true)
+		assert.same({ "TOPLEFT", sample, "TOPRIGHT", 24, 0 }, first.points[1])
+		-- The panels on the left: the look-alikes stand that far in.
+		Looks.Set("Default", "panel", "side", "left")
+		assert.same({ "TOPLEFT", sample, "TOPRIGHT", 24 + ns.Rolls.Panel.WIDTH + 4, 0 }, first.points[1])
+		-- Newest at the bottom, within the rolls to choose on and within the chosen ones.
+		local rows = frame.sampleRows
+		local function top(row)
+			return -row.frame.points[1][5]
+		end
+		assert.is_true(top(rows[1]) < top(rows[2]) and top(rows[2]) < top(rows[3]))
+		Looks.Set("Default", "window.list", "direction", "up")
+		assert.is_true(top(rows[1]) < top(rows[3]) and top(rows[3]) < top(rows[2]))
 	end)
 
 	it("applies a look to the window or to the panel, as it was opened for", function()
