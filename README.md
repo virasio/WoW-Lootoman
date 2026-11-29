@@ -107,7 +107,7 @@ Lootoman is a World of Warcraft addon about loot: fast autoloot, a loot feed you
 
 ### Languages and clients
 
-English and Russian. For World of Warcraft (retail) and WoW Forever.
+English and Russian. For WoW Forever; retail is paused for now, and its players keep version 0.7.
 
 ### Commands
 
