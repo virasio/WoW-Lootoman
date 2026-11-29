@@ -334,6 +334,10 @@ function UI.Install()
 			frame.Bg = UI.NewFake(frame)
 			frame.Bg:SetPoint("TOPLEFT", 6, -20)
 			frame.Bg:SetPoint("BOTTOMRIGHT", -2, 2)
+		elseif template == "NineSlicePanelTemplate" then
+			-- NineSliceCodeTemplate: its parent's rect, above its content.
+			frame:SetAllPoints(parent)
+			frame.level = 500
 		elseif template == "ColorSwatchTemplate" then
 			-- ColorSwatchMixin.
 			function frame:SetColorRGB(r, g, b) self.color = { r, g, b } end
@@ -425,6 +429,26 @@ function UI.Install()
 			hook(frame, button, down)
 		end
 	end
+	-- NineSliceUtil.ApplyLayoutByName: the layout's pieces as textures under
+	-- their keys, as NineSliceUtil.ApplyLayout makes them; a layout the game
+	-- does not have is an error there too (NineSliceLayouts[name] is nil).
+	local layouts = {
+		ButtonFrameTemplateNoPortrait = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+			"TopEdge", "BottomEdge", "LeftEdge", "RightEdge" },
+		TooltipDefaultLayout = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+			"TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "Center" },
+	}
+	rawset(_G, "NineSliceUtil", {
+		ApplyLayoutByName = function(container, name)
+			local pieces = assert(layouts[name], "no NineSlice layout " .. tostring(name))
+			container.layoutName = name
+			for _, piece in ipairs(pieces) do
+				local texture = rawget(container, piece) or container:CreateTexture()
+				rawset(container, piece, texture)
+				texture:Show()
+			end
+		end,
+	})
 	rawset(_G, "TEXTURE_ITEM_QUEST_BANG", "Interface\\ContainerFrame\\UI-Icon-QuestBang")
 	rawset(_G, "TEXTURE_ITEM_QUEST_BORDER", "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
 	-- A tooltip's title goes first among its lines (a menu's tooltip gives a plain list).

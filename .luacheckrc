@@ -172,6 +172,7 @@ files["Modules/"] = {
 		"MerchantFrame",
 		"MerchantSellAllJunkButton",
 		"MinimalSliderWithSteppersMixin",
+		"NineSliceUtil",
 		"NumberFontNormal",
 		"PanelTemplates_SetNumTabs",
 		"PanelTemplates_SetTab",

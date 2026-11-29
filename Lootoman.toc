@@ -73,6 +73,7 @@ Integrations\QuestieDB.lua
 Integrations\ForeverLevelingBiS.lua
 Integrations\Pawn.lua
 
+Modules\Shared\LookDraw.lua
 Modules\Shared\EditMode.lua
 Modules\Shared\NameMenu.lua
 Modules\Shared\TurnOn.lua

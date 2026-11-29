@@ -37,6 +37,7 @@
     "SHIFT_KEY",
     "CLOSE",
     "ColorManager",
+    "NineSliceUtil",
     "ColorPickerFrame",
     "ContainerFrame1",
     "ContainerFrameCombinedBags",
