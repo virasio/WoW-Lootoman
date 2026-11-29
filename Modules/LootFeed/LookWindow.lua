@@ -1,5 +1,5 @@
 local _, ns = ...
-local Bus, Compat, L, NameMenu, Storage, Text = ns.Bus, ns.Compat, ns.L, ns.NameMenu, ns.Storage, ns.Text
+local L, NameMenu, Storage, Text = ns.L, ns.NameMenu, ns.Storage, ns.Text
 local Feed = ns.Feed
 
 -- The feed look window: everything about one feed look (Looks.lua) in one
@@ -38,20 +38,17 @@ local LookWindow = {}
 Feed.LookWindow = LookWindow
 LootFeed.LookWindow = LookWindow
 
--- Its smallest size; it is resized from its bottom right corner, for the
--- session, and the samples' area grows with it.
-LookWindow.WIDTH = 900
-LookWindow.HEIGHT = 640
-LookWindow.PREVIEW_WIDTH = 440
--- The tabs' panel on the left, and where the panels start under the top row.
-LookWindow.PANEL_WIDTH = LookWindow.WIDTH - LookWindow.PREVIEW_WIDTH - 48
-LookWindow.PANEL_TOP = -100
-LookWindow.PREVIEW_HEIGHT = LookWindow.HEIGHT + LookWindow.PANEL_TOP - 36
--- The samples' zoom, and the wide samples over the tabs: the window's own
--- state, for the session.
-LookWindow.ZOOMS = { 1, 1.5, 2 }
--- Room beside a tab's text, past the game's own.
-LookWindow.TAB_PADDING = 8
+-- The window's frame and its common parts are a look window's
+-- (Modules/Shared/LookWindow.lua); its sizes are that window's.
+local Shell = ns.LookWindow
+LookWindow.WIDTH = Shell.WIDTH
+LookWindow.HEIGHT = Shell.HEIGHT
+LookWindow.PREVIEW_WIDTH = Shell.PREVIEW_WIDTH
+LookWindow.PANEL_WIDTH = Shell.PANEL_WIDTH
+LookWindow.PANEL_TOP = Shell.PANEL_TOP
+LookWindow.PREVIEW_HEIGHT = Shell.PREVIEW_HEIGHT
+LookWindow.ZOOMS = Shell.ZOOMS
+LookWindow.TAB_PADDING = Shell.TAB_PADDING
 -- The parts' hit areas over their row, in the order they are drawn (the
 -- texts over the icon), and the gold frame over them all, a pixel wide.
 LookWindow.HIT_LEVELS = { icon = 5, name = 6, amount = 7, owned = 8 }
@@ -62,7 +59,6 @@ LookWindow.NAME = "LootomanLookWindow"
 -- The tabs: three of the look's settings (their tab in Looks.Settings), then
 -- the parts' designer.
 LookWindow.CONTENT, LookWindow.APPEARANCE, LookWindow.TIMINGS, LookWindow.DESIGN = 1, 2, 3, 4
-local SETTING_TABS = { "content", "appearance", "timings" }
 
 local TITLES = { row = L["Row"], icon = L["Icon"], name = L["Name"], amount = L["Amount"], owned = L["Owned Count"] }
 local PART_ORDER = { "row", "icon", "name", "amount", "owned" }
@@ -194,19 +190,16 @@ local function titleOf(design, part)
 	return isIcons(design) and part == "row" and TITLES.icon or TITLES[part]
 end
 
+-- The window's frame, once built; the look window it is (shell).
 local window
+local shell
 local selected = "row"
 local drag
-local zoom, wide, light = 1, false, false
--- The samples' backdrop, dark or light, each half transparent.
-LookWindow.BACKDROPS = { dark = { 0, 0, 0, 0.6 }, light = { 1, 1, 1, 0.5 } }
--- Room between the samples and their area's edge, when they do not fit.
-LookWindow.STAGE_MARGIN = 12
--- The look the window edits.
-local edited = Looks.DEFAULT
+LookWindow.BACKDROPS = Shell.BACKDROPS
+LookWindow.STAGE_MARGIN = Shell.STAGE_MARGIN
 
 local function section()
-	return Looks.Get(edited) or Looks.Get(Looks.DEFAULT)
+	return Looks.Get(shell.edited) or Looks.Get(Looks.DEFAULT)
 end
 
 local function scale()
@@ -283,28 +276,11 @@ local function partOf(part)
 	return part
 end
 
--- After any change: the title, the preview and both tabs. A look deleted
--- meanwhile closes the window.
-function LookWindow.Refresh()
-	if not window then
-		return
-	end
-	if not Looks.Get(edited) then
-		window:Hide()
-		return
-	end
-	window:SetTitle(L["Feed Look: %s"]:format(Looks.DisplayName(edited)))
-	window.looks:GenerateMenu()
-	window.apply:SetShown(edited ~= Looks.Current())
-	window.resetPosition:SetEnabled(LootFeed.feed ~= nil and LootFeed:IsActive() and ns.EditMode.LayoutName() ~= nil)
+-- The feed's part of a refresh, after the window's own: the samples, the
+-- inspector and the settings' tabs.
+local function refreshFeed()
+	local edited = shell.edited
 	local design = Design.Current(section())
-	-- Each tab as wide as its text, in every language: the game sizes a tab
-	-- as it shows, which may come before its text is measured.
-	if PanelTemplates_TabResize then
-		for id = 1, 4 do
-			PanelTemplates_TabResize(window["tab" .. id], LookWindow.TAB_PADDING)
-		end
-	end
 	if not controlsOf(design)[selected] then
 		selected = "row"
 	end
@@ -315,9 +291,8 @@ function LookWindow.Refresh()
 	-- Rows one under another, icons side by side in one line, all at the
 	-- zoom: centred in their area, or from its top left corner when they do
 	-- not fit, and cut at its edge.
-	window.stage:SetScale(zoom)
+	local zoom = shell.zoom
 	local stageWidth, stageHeight = window.previewWidth / zoom, window.previewHeight / zoom
-	window.stage:SetSize(stageWidth, stageHeight)
 	local count = #window.rows
 	local blockWidth = isIcons(design) and count * layout.width + (count - 1) * layout.gap or layout.width
 	local blockHeight = isIcons(design) and layout.height or count * layout.height + (count - 1) * layout.gap
@@ -334,7 +309,6 @@ function LookWindow.Refresh()
 	back:SetPoint("TOPLEFT", window.stage, "TOPLEFT", originX, -originY)
 	back:SetSize(blockWidth, blockHeight)
 	back:SetShown(opacity > 0)
-	window.backdrop:SetColorTexture(unpack(LookWindow.BACKDROPS[light and "light" or "dark"]))
 	local left, top = 0, 0
 	for index, rowFrame in ipairs(window.rows) do
 		Frames.ApplyLayout(rowFrame, layout)
@@ -359,9 +333,15 @@ function LookWindow.Refresh()
 	LookWindow.UpdateFeed()
 end
 
+-- After any change: the title, the samples and the tabs. A look deleted
+-- meanwhile closes the window.
+function LookWindow.Refresh()
+	shell:Refresh()
+end
+
 -- Changes one value of a part (from the inspector).
 function LookWindow.Change(part, key, value)
-	Looks.SetDesign(edited, part, key, value)
+	Looks.SetDesign(shell.edited, part, key, value)
 	LookWindow.Refresh()
 end
 
@@ -374,17 +354,17 @@ end
 
 -- Changes one of the look's settings (from the Feed tab).
 function LookWindow.Set(key, value)
-	Looks.Set(edited, key, value)
+	Looks.Set(shell.edited, key, value)
 	LookWindow.Refresh()
 end
 
 -- The look turned into the other view, after a confirmation: its design
 -- starts afresh.
 function LookWindow.SetView(view)
-	if view == Looks.View(edited) then
+	if view == Looks.View(shell.edited) then
 		return
 	end
-	local name = edited
+	local name = shell.edited
 	local text = view == "icons" and L["Make look “%s” a look of icons? Its row design starts afresh."]
 		or L["Make look “%s” a look of rows? Its row design starts afresh."]
 	NameMenu.Confirm(text, Looks.DisplayName(name), L["Change"], function()
@@ -394,91 +374,47 @@ end
 
 -- Shows a tab: one of the settings' tabs, or the designer's inspector.
 function LookWindow.ShowTab(id)
-	if not window then
-		return
-	end
-	window.tab = id
-	PanelTemplates_SetTab(window, id)
-	for index, panel in ipairs(window.settingTabs) do
-		panel:SetShown(id == index)
-	end
-	window.designTab:SetShown(id == LookWindow.DESIGN)
-	-- The gold frame shows only on the designer's tab.
-	if window.layout then
-		for _, rowFrame in ipairs(window.rows) do
-			mark(rowFrame, window.layout)
-		end
-	end
+	shell:ShowTab(id)
 end
 
 -- The samples drawn larger (LookWindow.ZOOMS).
 function LookWindow.SetZoom(value)
-	zoom = value
-	LookWindow.Refresh()
+	shell:SetZoom(value)
 end
 
 function LookWindow.Zoom()
-	return zoom
+	return shell.zoom
 end
 
--- The samples' area by the window's size (as the game reports it, else as it
--- is now): all the room right of the tabs' panel, or over the whole width
--- while wide.
+-- The samples' area by the window's size.
 function LookWindow.Layout(width, height)
-	if not window then
-		return
-	end
-	width = width or window:GetWidth() or LookWindow.WIDTH
-	height = height or window:GetHeight() or LookWindow.HEIGHT
-	window.previewWidth = wide and width - 32 or width - LookWindow.PANEL_WIDTH - 48
-	window.previewHeight = height + LookWindow.PANEL_TOP - 36
-	local preview = window.preview
-	preview:ClearAllPoints()
-	preview:SetPoint("TOPRIGHT", -16, LookWindow.PANEL_TOP)
-	preview:SetSize(window.previewWidth, window.previewHeight)
-	window.panel:SetShown(not wide)
-	window.inset:SetShown(not wide)
-	for id = 1, 4 do
-		window["tab" .. id]:SetShown(not wide)
-	end
-	LookWindow.Refresh()
+	shell:Layout(width, height)
 end
 
 -- The samples over the whole width of the window, the tabs hidden; and back.
 function LookWindow.SetWide(on)
-	wide = on == true
-	LookWindow.Layout()
+	shell:SetWide(on)
 end
 
 -- A light backdrop under the samples, or the dark one; for the session.
 function LookWindow.SetLightBackdrop(on)
-	light = on == true
-	if window then
-		window.lightBackdrop:SetChecked(light)
-	end
-	LookWindow.Refresh()
+	shell:SetLightBackdrop(on)
 end
 
 -- The window resized (from its corner, or by a test).
 function LookWindow.Resize(width, height)
-	if window then
-		window:SetSize(math.max(LookWindow.WIDTH, width), math.max(LookWindow.HEIGHT, height))
-	end
+	shell:Resize(width, height)
 end
 
 -- Switches the window to another look, which the profile may not use: Apply
 -- makes it use it.
 function LookWindow.Edit(name)
-	if Looks.Get(name) then
-		edited = name
-		LookWindow.Refresh()
-	end
+	shell:Edit(name)
 end
 
 -- The profile uses the look the window edits.
 function LookWindow.Apply()
-	LookMenu.Use(edited)
-	LookWindow.Refresh()
+	shell:Apply()
 end
 
 -- The inspector's controls, placed from the top under the part's line: a
@@ -619,7 +555,7 @@ end
 local function startDrag(part)
 	LookWindow.Select(part)
 	local x, y = GetCursorPosition()
-	drag = { x = x, y = y, move = Looks.Drag(edited, part, scale() * zoom * UIParent:GetEffectiveScale()) }
+	drag = { x = x, y = y, move = Looks.Drag(shell.edited, part, scale() * shell.zoom * UIParent:GetEffectiveScale()) }
 end
 
 local function stopDrag()
@@ -752,7 +688,7 @@ local INDENT = 20
 
 -- The choices a dropdown setting offers now: the directions follow the view.
 local function settingChoices(key)
-	local setting = Looks.Setting(Looks.View(edited), key)
+	local setting = Looks.Setting(Looks.View(shell.edited), key)
 	return setting and setting.choices or {}
 end
 
@@ -768,7 +704,7 @@ local VIEW_SETTING = {
 	kind = "dropdown", key = "view", tab = "appearance", label = L["View"],
 	choices = { { "rows", L["Rows"] }, { "icons", L["Icons"] } },
 	get = function()
-		return Looks.View(edited)
+		return Looks.View(shell.edited)
 	end,
 	set = function(value)
 		LookWindow.SetView(value)
@@ -780,7 +716,7 @@ local VIEW_SETTING = {
 local GAP_SETTING = {
 	kind = "slider", key = "gap", tab = "appearance", min = Design.LIMITS.row.gap[1], max = Design.LIMITS.row.gap[2], step = 1, format = "%d",
 	label = function()
-		return Looks.View(edited) == "icons" and L["Gap Between Icons"] or L["Gap Between Rows"]
+		return Looks.View(shell.edited) == "icons" and L["Gap Between Icons"] or L["Gap Between Rows"]
 	end,
 	get = function()
 		return Design.Current(section()).gap
@@ -834,7 +770,7 @@ local function createSetting(parent, setting, y)
 			if not ColorPickerFrame then
 				return
 			end
-			local r, g, b = Design.RGB(Looks.Value(edited, setting.key))
+			local r, g, b = Design.RGB(Looks.Value(shell.edited, setting.key))
 			local function save(red, green, blue)
 				LookWindow.Set(setting.key, Design.Hex(red, green, blue))
 			end
@@ -922,7 +858,7 @@ local function createSetting(parent, setting, y)
 					if setting.get then
 						return setting.get() == value
 					end
-					return Looks.Value(edited, setting.key) == value
+					return Looks.Value(shell.edited, setting.key) == value
 				end, function(value)
 					if setting.set then
 						setting.set(value)
@@ -936,8 +872,8 @@ local function createSetting(parent, setting, y)
 	control.label:SetText(labelOf(setting))
 	control.update = function(view)
 		control.label:SetText(labelOf(setting, view))
-		local value = setting.get and setting.get() or Looks.Value(edited, setting.key)
-		local enabled = not setting.parent or Looks.Value(edited, setting.parent) == true
+		local value = setting.get and setting.get() or Looks.Value(shell.edited, setting.key)
+		local enabled = not setting.parent or Looks.Value(shell.edited, setting.parent) == true
 		control.label:SetFontObject(enabled and "GameFontHighlight" or "GameFontDisable")
 		if control.check then
 			control.check:SetChecked(value)
@@ -993,186 +929,24 @@ end
 -- The settings' values, from the look.
 function LookWindow.UpdateFeed()
 	window.updating = true
-	local view = Looks.View(edited)
+	local view = Looks.View(shell.edited)
 	for _, control in ipairs(window.settings) do
 		control.update(view)
 	end
 	window.updating = false
 end
 
--- Never smaller than it starts, never beyond the screen as it is when the
--- window shows: the UI scale or the resolution may have changed since, so a
--- window too big for it shrinks to fit.
-local function fitScreen(frame)
-	local width = math.max(LookWindow.WIDTH, UIParent:GetWidth() or 0)
-	local height = math.max(LookWindow.HEIGHT, UIParent:GetHeight() or 0)
-	frame:SetResizeBounds(LookWindow.WIDTH, LookWindow.HEIGHT, width, height)
-	frame:SetSize(math.min(frame:GetWidth(), width), math.min(frame:GetHeight(), height))
-end
-
-local function build()
-	local frame = CreateFrame("Frame", LookWindow.NAME, UIParent, "DefaultPanelFlatTemplate")
-	frame:SetSize(LookWindow.WIDTH, LookWindow.HEIGHT)
-	frame:SetPoint("CENTER")
-	frame:SetFrameStrata("DIALOG")
-	frame:SetToplevel(true)
-	frame:SetClampedToScreen(true)
-	frame:SetMovable(true)
-	frame:EnableMouse(true)
-	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	frame:SetScript("OnUpdate", LookWindow.OnUpdate)
-	frame:SetScript("OnHide", function()
-		stopDrag()
-		LootFeed:UpdatePreview()
-	end)
-	-- Resized from its bottom right corner, within the screen.
-	frame:SetResizable(true)
-	fitScreen(frame)
-	frame.grip = CreateFrame("Button", nil, frame)
-	frame.grip:SetSize(16, 16)
-	frame.grip:SetPoint("BOTTOMRIGHT", -4, 4)
-	frame.grip:SetNormalTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Up]])
-	frame.grip:SetHighlightTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Highlight]])
-	frame.grip:SetPushedTexture([[Interface\ChatFrame\UI-ChatIM-SizeGrabber-Down]])
-	-- Sized from where the mouse is, as the game's own resize buttons do (the
-	-- second argument): without it, the corner could jump away as the sizing
-	-- began, after a drag elsewhere (a sample's part, the color picker).
-	frame.grip:SetScript("OnMouseDown", function()
-		frame:StartSizing("BOTTOMRIGHT", true)
-	end)
-	frame.grip:SetScript("OnMouseUp", function()
-		frame:StopMovingOrSizing()
-	end)
-	frame:SetScript("OnSizeChanged", function(_, width, height)
-		LookWindow.Layout(width, height)
-	end)
-
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButtonNoScripts")
-	close:SetPoint("TOPRIGHT", 1, 0)
-	close:SetScript("OnClick", function()
-		frame:Hide()
-	end)
-	-- Escape closes it as it closes the game's own windows: Blizzard's secure
-	-- code hides the frames named in UISpecialFrames. (Registering a handler
-	-- with RegisterGameMenuEscHandler would re-sort Blizzard's list from
-	-- Lootoman's code and taint the game menu, which then cannot stop a cast.)
-	table.insert(UISpecialFrames, LookWindow.NAME)
-
-	-- The top row: the looks, with the look menu; the look the window edits is
-	-- the chosen one. Apply, while the profile uses another.
-	frame.looks = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-	frame.looks:SetPoint("TOPLEFT", 20, -34)
-	frame.looks:SetWidth(240)
-	frame.looks:SetupMenu(LookMenu.Generator({
-		isSelected = function(name)
-			return name == edited
-		end,
-		select = LookWindow.Edit,
-		created = LookWindow.Edit,
-	}))
-	frame.apply = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	frame.apply:SetPoint("LEFT", frame.looks, "RIGHT", 8, 0)
-	frame.apply:SetSize(100, 22)
-	frame.apply:SetText(L["Apply"])
-	frame.apply:SetScript("OnClick", LookWindow.Apply)
-	frame.apply:SetScript("OnEnter", function(button)
-		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L["Apply"])
-		GameTooltip_AddNormalLine(GameTooltip, L["This profile uses this look from now on."])
-		GameTooltip:Show()
-	end)
-	frame.apply:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-	-- The feed's place, at the far end of the row: it is not about the look.
-	frame.resetPosition = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	frame.resetPosition:SetPoint("TOPRIGHT", -24, -34)
-	frame.resetPosition:SetSize(140, 22)
-	frame.resetPosition:SetText(L["Reset Position"])
-	frame.resetPosition:SetScript("OnClick", function()
-		if LootFeed.feed then
-			ns.EditMode.ResetPosition(LootFeed.feed.frame)
-		end
-	end)
-	frame.resetPosition:SetScript("OnEnter", function(button)
-		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L["Reset Position"])
-		GameTooltip_AddNormalLine(GameTooltip, L["Puts the loot feed back at its default place in the current Edit Mode layout."])
-		GameTooltip:Show()
-	end)
-	frame.resetPosition:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-
-	-- The samples on the right, the tabs' panel on the left.
-	frame.preview = CreateFrame("Frame", nil, frame)
-	frame.preview:SetPoint("TOPRIGHT", -16, LookWindow.PANEL_TOP)
-	frame.preview:SetSize(LookWindow.PREVIEW_WIDTH, LookWindow.PREVIEW_HEIGHT)
-	-- The samples stand on a stage that takes the zoom, the feed's background
-	-- behind them.
-	frame.stage = CreateFrame("Frame", nil, frame.preview)
-	frame.stage:SetPoint("TOPLEFT")
+-- The samples on the stage of the window, the feed's background behind
+-- them, and last, at the anchor edge, the low-space warning.
+local function buildSamples(win)
+	window = win.frame
+	LookWindow.window = window
+	local frame = window
 	frame.stage.Back = Frames.CreateBackground(frame.stage)
-	-- Over the samples: the zoom, and the button that widens them over the tabs.
-	frame.wideButton = CreateFrame("Frame", nil, frame, "MaximizeMinimizeButtonFrameTemplate")
-	frame.wideButton:SetPoint("BOTTOMRIGHT", frame.preview, "TOPRIGHT", 0, 2)
-	frame.wideButton:SetOnMaximizedCallback(function()
-		LookWindow.SetWide(true)
-	end)
-	frame.wideButton:SetOnMinimizedCallback(function()
-		LookWindow.SetWide(false)
-	end)
-	if frame.wideButton.SetMaximizedLook then
-		frame.wideButton:SetMaximizedLook()
-	end
-	frame.zoom = CreateFrame("DropdownButton", nil, frame, "WowStyle1DropdownTemplate")
-	frame.zoom:SetPoint("RIGHT", frame.wideButton, "LEFT", -4, 0)
-	frame.zoom:SetWidth(90)
-	frame.zoom:SetupMenu(function(_, root)
-		for _, value in ipairs(LookWindow.ZOOMS) do
-			root:CreateRadio(L["%d %%"]:format(value * 100), function()
-				return zoom == value
-			end, LookWindow.SetZoom, value)
-		end
-	end)
-
-	-- The samples' backdrop, dark or light, at the left over them.
-	frame.lightBackdrop = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
-	frame.lightBackdrop:SetSize(24, 24)
-	frame.lightBackdrop:SetPoint("BOTTOMLEFT", frame.preview, "TOPLEFT", 0, 1)
-	frame.lightBackdrop.label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	frame.lightBackdrop.label:SetPoint("LEFT", frame.lightBackdrop, "RIGHT", 2, 0)
-	frame.lightBackdrop.label:SetText(L["Light Backdrop"])
-	frame.lightBackdrop:SetScript("OnClick", function(button)
-		LookWindow.SetLightBackdrop(button:GetChecked())
-	end)
-
-	local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	hint:SetPoint("TOPLEFT", frame.preview, "BOTTOMLEFT", 4, -8)
-	hint:SetText(L["Click a part to choose it, drag it to move it."])
-
-	frame.panel = CreateFrame("Frame", nil, frame)
-	frame.panel:SetPoint("TOPLEFT", 16, LookWindow.PANEL_TOP)
-	frame.panel:SetPoint("BOTTOMLEFT", 16, 36)
-	frame.panel:SetWidth(LookWindow.PANEL_WIDTH)
-	-- A frame around the tabs' area, which the tabs stand on.
-	frame.inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-	frame.inset:SetPoint("TOPLEFT", frame.panel, "TOPLEFT", -4, 4)
-	frame.inset:SetPoint("BOTTOMRIGHT", frame.panel, "BOTTOMRIGHT", 4, -4)
-	frame.inset:SetFrameLevel(frame:GetFrameLevel() + 1)
-	frame.panel:SetFrameLevel(frame.inset:GetFrameLevel() + 1)
-	-- A wide row is cut off at the preview's edge.
-	frame.preview:SetClipsChildren(true)
-	frame.backdrop = frame.preview:CreateTexture(nil, "BACKGROUND")
-	frame.backdrop:SetAllPoints()
-	frame.backdrop:SetColorTexture(unpack(LookWindow.BACKDROPS.dark))
 	frame.preview:EnableMouse(true)
 	frame.preview:SetScript("OnMouseDown", function()
 		LookWindow.Select("row")
 	end)
-	-- The feed's samples, and last, at the anchor edge, the low-space warning.
 	frame.samples = Frames.PreviewRows()
 	frame.samples[#frame.samples + 1] = { row = Frames.SampleWarning(), alpha = 1 }
 	frame.rows = {}
@@ -1193,36 +967,20 @@ local function build()
 		end
 		frame.rows[index] = rowFrame
 	end
-
-	-- The tabs, over the panel; the designer's last, Layout, whatever the view.
-	local previous
-	for id, text in ipairs({ L["Content"], L["Appearance"], L["Timings"], L["Layout"] }) do
-		local tab = CreateFrame("Button", nil, frame, "PanelTopTabButtonTemplate")
-		tab:SetID(id)
-		tab:SetText(text)
-		if previous then
-			tab:SetPoint("LEFT", previous, "RIGHT", 2, 0)
-		else
-			tab:SetPoint("BOTTOMLEFT", frame.inset, "TOPLEFT", 6, -1)
-		end
-		tab:SetScript("OnClick", function()
-			LookWindow.ShowTab(id)
-		end)
-		frame["tab" .. id] = tab
-		previous = tab
-	end
-	PanelTemplates_SetNumTabs(frame, 4)
-
 	frame.settings, frame.settingTabs = {}, {}
-	for index, which in ipairs(SETTING_TABS) do
-		local panel = CreateFrame("Frame", nil, frame.panel)
-		panel:SetAllPoints()
-		buildSettingsTab(panel, which, frame.settings)
-		frame.settingTabs[index] = panel
-	end
+end
 
-	local inspector = CreateFrame("Frame", nil, frame.panel)
-	inspector:SetAllPoints()
+-- One of the tabs of the look's settings.
+local function settingsTab(which)
+	return function(panel)
+		buildSettingsTab(panel, which, window.settings)
+		window.settingTabs[#window.settingTabs + 1] = panel
+	end
+end
+
+-- The designer's tab: the chosen part, whether it is shown, its controls.
+local function buildDesignTab(inspector)
+	local frame = window
 	frame.designTab = inspector
 	local partLabel = inspector:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	partLabel:SetPoint("TOPLEFT", 12, -16)
@@ -1258,94 +1016,90 @@ local function build()
 	for index = 1, CONTROL_COUNT do
 		frame.controls[index] = createControl(inspector)
 	end
-
-	-- The look changes elsewhere too: in a menu, an import, a rename.
-	local function refreshShown()
-		if frame:IsShown() then
-			LookWindow.Refresh()
-		end
-	end
-	Bus:On("LookChanged", LookWindow, function(_, kind, name)
-		if kind == "feed" and name == edited then
-			refreshShown()
-		end
-	end)
-	Bus:On("LookRenamed", LookWindow, function(_, kind, old, new)
-		if kind == "feed" and old == edited then
-			edited = new
-			refreshShown()
-		end
-	end)
-	-- Another look in use (a menu, another profile): Apply shows or goes.
-	Bus:On("SettingChanged", LookWindow, function(_, module, key)
-		if module == LootFeed.name and key == "look" then
-			refreshShown()
-		end
-	end)
-	Bus:On("ProfileChanged", LookWindow, refreshShown)
-	frame.tab = LookWindow.CONTENT
-	return frame
 end
 
--- Opened from Edit Mode (the feed picked there), the window closes when Edit
--- Mode does; opened any other way, it stays.
-local fromEditMode = false
+shell = Shell.New({
+	name = LookWindow.NAME,
+	store = Looks.store,
+	key = "look",
+	title = function(display)
+		return L["Feed Look: %s"]:format(display)
+	end,
+	menu = LookMenu.Generator,
+	use = LookMenu.Use,
+	-- The feed's place, at the far end of the top row.
+	resetPosition = {
+		enabled = function()
+			return LootFeed.feed ~= nil and LootFeed:IsActive() and ns.EditMode.LayoutName() ~= nil
+		end,
+		click = function()
+			if LootFeed.feed then
+				ns.EditMode.ResetPosition(LootFeed.feed.frame)
+			end
+		end,
+		tooltip = L["Puts the loot feed back at its default place in the current Edit Mode layout."],
+	},
+	-- Three of the look's settings (their tab in Looks.Settings), then the
+	-- designer's, Layout, whatever the view.
+	tabs = {
+		{ title = L["Content"], build = settingsTab("content") },
+		{ title = L["Appearance"], build = settingsTab("appearance") },
+		{ title = L["Timings"], build = settingsTab("timings") },
+		{ title = L["Layout"], build = buildDesignTab },
+	},
+	buildSamples = buildSamples,
+	refresh = refreshFeed,
+	-- The gold frame shows only on the designer's tab.
+	showTab = function()
+		if window.layout then
+			for _, rowFrame in ipairs(window.rows) do
+				mark(rowFrame, window.layout)
+			end
+		end
+	end,
+	hint = L["Click a part to choose it, drag it to move it."],
+	-- While it is open, the feed shows its sample rows.
+	onOpen = function()
+		LootFeed:UpdatePreview()
+	end,
+	onHide = function()
+		stopDrag()
+		LootFeed:UpdatePreview()
+	end,
+	onUpdate = function()
+		LookWindow.OnUpdate()
+	end,
+})
+LookWindow.shell = shell
 
 -- Opens the window on a look (the profile's, without one); it is built the
 -- first time, which waits for the end of combat.
 function LookWindow.Open(name)
-	if not window then
-		if Compat.InCombat() then
-			ns.Print(L["The look window opens out of combat."])
-			return false
-		end
-		window = build()
-		LookWindow.window = window
-		edited = Looks.Get(name) and name or Looks.Current()
-		LookWindow.Layout()
-	end
-	edited = Looks.Get(name) and name or Looks.Current()
-	if not window:IsShown() then
-		fromEditMode = false
-		fitScreen(window)
-	end
-	window:Show()
-	LootFeed:UpdatePreview()
-	LookWindow.ShowTab(window.tab)
-	LookWindow.Refresh()
-	return true
+	return shell:Open(name)
 end
 
--- The profile's look, or the look the window shows already.
+-- Opened from Edit Mode (the feed picked there), the window closes when Edit
+-- Mode does; opened any other way, it stays. The profile's look, or the look
+-- the window shows already.
 function LookWindow.OpenFromEditMode()
-	local wasShown = window ~= nil and window:IsShown()
-	if LookWindow.Open(wasShown and edited or nil) and not wasShown then
-		fromEditMode = true
-	end
+	shell:OpenFromEditMode()
 end
 
 function LookWindow.IsShown()
-	return window ~= nil and window:IsShown() == true
+	return shell:IsShown()
 end
 
 function LookWindow.CloseFromEditMode()
-	if fromEditMode and window then
-		window:Hide()
-	end
-	fromEditMode = false
+	shell:CloseFromEditMode()
 end
 
 -- The look the window edits.
 function LookWindow.Edited()
-	return edited
+	return shell.edited
 end
 
 function LookWindow.Toggle()
-	if window and window:IsShown() then
-		window:Hide()
-	else
-		LookWindow.Open()
-	end
+	shell:Toggle()
 end
 
 ns.Slash.Register("feed", function()

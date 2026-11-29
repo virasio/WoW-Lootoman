@@ -75,6 +75,7 @@ Integrations\Pawn.lua
 
 Modules\Shared\LookDraw.lua
 Modules\Shared\LookControls.lua
+Modules\Shared\LookWindow.lua
 Modules\Shared\EditMode.lua
 Modules\Shared\NameMenu.lua
 Modules\Shared\TurnOn.lua
