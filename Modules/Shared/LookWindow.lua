@@ -15,7 +15,8 @@ local Bus, Compat, L = ns.Bus, ns.Compat, ns.L
 --       name = "LootomanLookWindow",     -- its global name, for UISpecialFrames
 --       store = <LookStore>,              -- whose looks it edits
 --       key = "look",                     -- the setting naming the profile's look
---       title = function(display) end,    -- its title for a look's shown name
+--                                         -- (window:SetKey changes it)
+--       title = function(display, key) end,  -- its title for a look's shown name
 --       menu = function(callbacks) end,   -- the looks' menu generator: callbacks
 --                                         -- { isSelected(name), select(name), created(name) }
 --       use = function(name) end,         -- Apply
@@ -83,6 +84,7 @@ function LookWindow.New(def)
 		def = def,
 		store = def.store,
 		edited = ns.LookStore.DEFAULT,
+		key = def.key,
 		zoom = 1,
 		wide = false,
 		light = false,
@@ -115,9 +117,9 @@ function Window:Refresh()
 		frame:Hide()
 		return
 	end
-	frame:SetTitle(self.def.title(self.store:DisplayName(self.edited)))
+	frame:SetTitle(self.def.title(self.store:DisplayName(self.edited), self.key))
 	frame.looks:GenerateMenu()
-	frame.apply:SetShown(self.edited ~= self.store:Current(self.def.key))
+	frame.apply:SetShown(self.edited ~= self.store:Current(self.key))
 	if frame.resetPosition then
 		frame.resetPosition:SetEnabled(self.def.resetPosition.enabled() == true)
 	end
@@ -217,9 +219,17 @@ function Window:Edit(name)
 	end
 end
 
--- The profile uses the look the window edits.
+-- The profile uses the look the window edits, in the window's setting.
 function Window:Apply()
-	self.def.use(self.edited)
+	self.def.use(self.edited, self.key)
+	self:Refresh()
+end
+
+-- The setting the window's Apply and the profile's look are about, for a
+-- kind of look that more than one setting names (the loot rolls' window and
+-- panel).
+function Window:SetKey(key)
+	self.key = key
 	self:Refresh()
 end
 
@@ -424,7 +434,7 @@ function Window:Build()
 	end)
 	-- Another look in use (a menu, another profile): Apply shows or goes.
 	Bus:On("SettingChanged", self, function(_, module, key)
-		if module == store.module and key == def.key then
+		if module == store.module and key == window.key then
 			refreshShown()
 		end
 	end)
@@ -443,10 +453,10 @@ function Window:Open(name)
 			return false
 		end
 		self:Build()
-		self.edited = store:Get(name) and name or store:Current(self.def.key)
+		self.edited = store:Get(name) and name or store:Current(self.key)
 		self:Layout()
 	end
-	self.edited = store:Get(name) and name or store:Current(self.def.key)
+	self.edited = store:Get(name) and name or store:Current(self.key)
 	local frame = self.frame
 	if not frame:IsShown() then
 		self.fromEditMode = false

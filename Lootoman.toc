@@ -78,6 +78,7 @@ Modules\Shared\LookControls.lua
 Modules\Shared\LookWindow.lua
 Modules\Shared\EditMode.lua
 Modules\Shared\NameMenu.lua
+Modules\Shared\LookMenu.lua
 Modules\Shared\TurnOn.lua
 Modules\Shared\RollLookalike.lua
 
@@ -127,6 +128,7 @@ Modules\Rolls\LiveWindow.lua
 Modules\Rolls\HistoryWindow.lua
 Modules\Rolls\SuspiciousNeeds.lua
 Modules\Rolls\Demo.lua
+Modules\Rolls\LookWindow.lua
 Modules\Rolls\Rolls.lua
 Modules\Rolls\NinjaRules.lua
 Modules\Rolls\Debug.lua

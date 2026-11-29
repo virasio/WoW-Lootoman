@@ -132,23 +132,54 @@ local function highest()
 	return math.max(LiveWindow.HEIGHT, UIParent:GetHeight() or 0)
 end
 
+-- Its place: in Edit Mode's place for the layout in use (EditMode.lua puts
+-- it there); without LibEditMode, where the player put it, kept for the
+-- character. The place 0.7 kept for the character is taken once as the
+-- layout's, when a layout is known and has none of its own (takeOver).
+local function takeOver()
+	local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
+	if not frame.editMode or type(kept.point) ~= "string" or ns.EditMode.HasPosition(frame) or not ns.EditMode.LayoutName() then
+		return
+	end
+	local done
+	if (kept.relativePoint or kept.point) == kept.point then
+		done = ns.EditMode.SetPosition(frame, kept.point, kept.x or 0, kept.y or 0)
+	else
+		frame:ClearAllPoints()
+		frame:SetPoint(kept.point, UIParent, kept.relativePoint, kept.x or 0, kept.y or 0)
+		done = ns.EditMode.SavePosition(frame)
+	end
+	if done then
+		kept.point, kept.relativePoint, kept.x, kept.y = nil, nil, nil, nil
+	end
+end
+
 local function place()
-	local where = saved()
-	frame:ClearAllPoints()
-	frame:SetPoint(where.point, UIParent, where.relativePoint, where.x, where.y)
+	if frame.editMode then
+		takeOver()
+	else
+		local where = saved()
+		frame:ClearAllPoints()
+		frame:SetPoint(where.point, UIParent, where.relativePoint, where.x, where.y)
+	end
 	local height = Storage:GetCharacterSection(LiveWindow.SECTION).height
 	local top = highest()
 	frame:SetResizeBounds(LiveWindow.WIDTH, LiveWindow.MIN_HEIGHT, LiveWindow.WIDTH, top)
 	frame:SetHeight(type(height) == "number" and math.max(LiveWindow.MIN_HEIGHT, math.min(top, height)) or LiveWindow.HEIGHT)
 end
 
--- Keeps where the player put the window, and its height.
+-- Keeps where the player put the window (in Edit Mode's place, without it
+-- for the character), and its height, for the character.
 local function keep(window)
+	local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
+	kept.height = window:GetHeight()
+	if frame.editMode then
+		ns.EditMode.SavePosition(window)
+		return
+	end
 	local point, _, relativePoint, x, y = window:GetPoint(1)
 	if point then
-		local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
 		kept.point, kept.relativePoint, kept.x, kept.y = point, relativePoint, x, y
-		kept.height = window:GetHeight()
 	end
 end
 
@@ -266,6 +297,29 @@ function LiveWindow.Build()
 	frame.rows = {}
 	for _ = 1, LiveWindow.FIRST_ROWS do
 		newRow()
+	end
+	-- In Edit Mode, with its place per layout; clicked there, its look's
+	-- window opens instead of the dialog. Dragged with the mouse while its
+	-- look allows it, its place kept as in Edit Mode.
+	frame.editMode = ns.EditMode.Register(ns.Rolls.Module, frame, {
+		key = "LootRolls",
+		name = Compat.GetGlobalString("LOOT_ROLLS") or L["Loot Rolls"],
+		default = { point = LiveWindow.DEFAULT.point, x = LiveWindow.DEFAULT.x, y = LiveWindow.DEFAULT.y },
+		onEditMode = LiveWindow.Preview,
+		window = function()
+			ns.Rolls.LookWindow.OpenFromEditMode("windowLook")
+		end,
+		closeWindow = function()
+			ns.Rolls.LookWindow.CloseFromEditMode()
+		end,
+	})
+	if frame.editMode then
+		ns.EditMode.Draggable(frame, function()
+			return not frame.look or frame.look.window.place.drag
+		end)
+		frame:HookScript("OnDragStop", function(window)
+			keep(window)
+		end)
 	end
 	LiveWindow.ApplyLook()
 	-- Closed, it forgets what it showed. Closed by Escape while a roll
@@ -617,6 +671,38 @@ function LiveWindow.AddView(view, quiet)
 	end
 	LiveWindow.Redraw()
 	return true
+end
+
+-- Edit Mode: the window shows two made-up rolls where it stands, one to
+-- choose on and one chosen, so it can be picked and moved; they go when Edit
+-- Mode closes, and the window with them unless it showed rolls of its own.
+local previewViews
+function LiveWindow.Preview(active)
+	if not frame then
+		return
+	end
+	if active then
+		if previewViews then
+			return
+		end
+		local wasShown = frame:IsShown()
+		previewViews = { ns.Rolls.Demo.SampleView("choose"), ns.Rolls.Demo.SampleView("chosen"), wasShown = wasShown }
+		LiveWindow.AddView(previewViews[2], true)
+		LiveWindow.AddView(previewViews[1], true)
+	elseif previewViews then
+		local views = previewViews
+		previewViews = nil
+		for index = #entries, 1, -1 do
+			if entries[index].view == views[1] or entries[index].view == views[2] then
+				table.remove(entries, index)
+			end
+		end
+		if views.wasShown then
+			LiveWindow.Redraw()
+		else
+			LiveWindow.Hide()
+		end
+	end
 end
 
 -- Whether the window shows a made-up drop's view now.

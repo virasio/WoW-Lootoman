@@ -454,6 +454,25 @@ function EditMode.SavePosition(frame)
 	return false
 end
 
+-- Puts a registered frame at a place (as SetPoint(point, x, y) takes it,
+-- from its parent's same point) and keeps it as its place in the layout in
+-- use; false while no layout is known.
+function EditMode.SetPosition(frame, point, x, y)
+	if not layoutName then
+		return false
+	end
+	for _, entry in ipairs(entries) do
+		if entry.frame == frame then
+			local layouts = positions()[entry.key] or {}
+			positions()[entry.key] = layouts
+			layouts[layoutName] = { point = point, x = x, y = y }
+			apply(entry)
+			return true
+		end
+	end
+	return false
+end
+
 -- Lets the player drag a registered frame with the mouse outside Edit Mode,
 -- while allowed() says so (a look's "Move with the Mouse"), by handle (the
 -- frame itself by default); where it is dropped is kept as in Edit Mode. In

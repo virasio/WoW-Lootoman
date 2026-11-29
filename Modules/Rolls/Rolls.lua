@@ -84,6 +84,19 @@ local Rolls = ns.Modules:Register({
 			tooltip = L["Once you have chosen on a roll, a window shows it with the group's other rolls as they go, and keeps every item rolled on until you close it; not where the game opens its own loot history window."],
 			note = L["It opens once you have chosen; closing it clears its list."],
 			enabledWhen = gameFrames },
+		-- The looks the panel and the window draw with, each with Edit.
+		{ kind = "custom", build = function(page, indent)
+			page.panelLook = ns.Rolls.LookWindow.AddRow(page, indent, "panelLook", L["Roll Panel Look"],
+				L["The look of the panel beside the game's roll frame, and of the game's frame while it is moved: its box, its side, its texts."],
+				gameFrames)
+		end },
+		{ kind = "custom", build = function(page, indent)
+			page.windowLook = ns.Rolls.LookWindow.AddRow(page, indent, "windowLook", L["Loot Rolls Window Look"],
+				L["The look of the Loot Rolls window: its background and border, its scale, its rows, its timer and its texts."],
+				function()
+					return not gameFrames() or ns.Storage:Get("Rolls", "liveWindow") == true
+				end)
+		end },
 		{ kind = "suggestion",
 			text = function()
 				return L["Advice on whether to need comes with %s, which is not installed."]:format(ns.Rolls.NeedAdvice.Suggested().NAME)

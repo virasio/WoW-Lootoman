@@ -10,7 +10,8 @@ local L, LookParts, Storage, Text = ns.L, ns.LookParts, ns.Storage, ns.Text
 --     sub = true (indented under the control before it),
 --     active = function(part) end (false greys it: LookParts.Active) }
 -- options: labels = { key = text } in place of the kind's, skip = { key =
--- true }, steps = { key = step }, formats = { key = format }.
+-- true }, steps = { key = step }, formats = { key = format }, choiceNames =
+-- { key = { value = text } } for a part of an element's own.
 --
 -- LookControls.Create(parent, setting, y, access) makes one control at y
 -- from the top of parent: a header, a checkbox with its label, a colour
@@ -66,9 +67,11 @@ local FORMATS = {
 local SUB = { color = true, opacity = true, borderColor = true, borderWidth = true, borderOpacity = true,
 	plateColor = true, plateOpacity = true }
 
-local function choicesOf(spec, key)
-	local names
-	if key == "colorMode" then
+local function choicesOf(spec, key, own)
+	local names = own
+	if names then
+		names = names
+	elseif key == "colorMode" then
 		names = spec.kind == "timer" and CHOICES.timerColorMode or CHOICES.textColorMode
 	elseif key == "kind" then
 		names = CHOICES.timerKind
@@ -92,7 +95,7 @@ function LookControls.Settings(spec, options)
 			local field = spec.fields[key]
 			local setting = {
 				key = key,
-				label = labels[key] or LABELS[spec.kind][key],
+				label = labels[key] or (LABELS[spec.kind] or {})[key],
 				sub = SUB[key] == true,
 				active = function(part)
 					return LookParts.Active(spec, part, key)
@@ -104,7 +107,7 @@ function LookControls.Settings(spec, options)
 				setting.kind = "color"
 			elseif field.choices then
 				setting.kind = "dropdown"
-				setting.choices = choicesOf(spec, key)
+				setting.choices = choicesOf(spec, key, options.choiceNames and options.choiceNames[key])
 			else
 				setting.kind = "slider"
 				setting.min, setting.max = field.range[1], field.range[2]

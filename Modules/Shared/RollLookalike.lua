@@ -83,12 +83,15 @@ end
 
 -- A look-alike, hidden: { frame, buttons = { pass, greed, need }, onChoose =
 -- fn(card, state) for its buttons }. Its frame is the player's, made out of combat.
-function Lookalike.New()
+function Lookalike.New(parent)
 	local STATE = ns.Rules.Need.STATE
 	local card = {}
-	local frame = CreateFrame("Frame", nil, UIParent)
+	-- On the screen as the game's frames are, or in a window (a look's samples).
+	local frame = CreateFrame("Frame", nil, parent or UIParent)
 	frame:SetSize(Lookalike.WIDTH, Lookalike.HEIGHT)
-	frame:SetFrameStrata("DIALOG")
+	if not parent then
+		frame:SetFrameStrata("DIALOG")
+	end
 	frame:Hide()
 	frame.background = frame:CreateTexture(nil, "BACKGROUND")
 	frame.background:SetAllPoints(frame)
