@@ -1,5 +1,19 @@
 # Lootoman changelog
 
+## 1.0
+
+Every window your way: looks for the loot rolls and the highlights, and the loot rolls rearranged. For WoW Forever only.
+
+- **For WoW Forever only:** retail is paused for now; on retail, keep version 0.7.
+- **Roll looks:** the Loot Rolls window and the panel beside the game's roll frames each draw with a named look, the same one or two, shared by your profiles: background and border (the game's, a colour of your own, a line, a soft edge), scale, whether the window moves with the mouse, newest rows at the top or the bottom, the timer as a bar or seconds, the panel's side and offset, the game's roll frames' scale while moved, and every text's size, colour, style and plate. *Edit* opens a window with samples of both.
+- **Highlight looks:** the sparkles and what shows over a sparkling object are a named look with its own window: the stars' brightness and colour, the icon's size and height, the name under, over or beside the icon, its text with a plate, and a box under both.
+- **The loot feed's looks** get the same parts: the game's background and border for the rows and the background behind them, a text's own colour, and a plate close around a text.
+- **The loot rolls' options, rearranged:** no switch for all of them any more; *Roll In* chooses the game's roll frames or the Loot Rolls window, and each part has its own option: *Show Who Rolled What*, *Open the Loot Rolls Window After Your Choice*, *Move the Loot Roll Frames in Edit Mode*, *Keep the Roll History*. If you had turned *Track Loot Rolls* off, everything stays off; if you rolled in the window, you still do.
+- **The Loot Rolls window in Edit Mode:** move it there or with the mouse, a place for each Edit Mode layout, with made-up rolls to see it by; clicking it opens its look.
+- **Ninja detection is a beta** (*Detect Ninja Looters (Beta)*), and works without the roll history, judging only by the class rules.
+- **Auction prices from TSM** too: with Auctionator and TradeSkillMaster both installed, *Auction Prices* chooses whose come first; with neither, the options suggest Auctionator. The bag tooltip names where a price came from.
+- Profile texts carry every kind of look; texts and settings of 0.7 come in as they were.
+
 ## 0.7
 
 Loot rolls: roll in the Loot Rolls window, with advice on whether to need, and their options rearranged.
