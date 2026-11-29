@@ -156,7 +156,7 @@ function Demo.Preview(frames, strata, level)
 		local card = { view = view }
 		card.context = Demo.Context(card, group, items[group and 2 or 1])
 		ns.Rolls.Marks.Add(view, card.context)
-		Panel.Show(panel, frame, view, "right")
+		Panel.Show(panel, frame, view, nil, ns.Rolls.Looks.Panel())
 	end
 end
 

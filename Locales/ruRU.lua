@@ -550,10 +550,6 @@ ns.Locales.AddTranslation("ruRU", {
 	["Rolling…"] = "Идёт розыгрыш…",
 	["All passed"] = "Все отказались",
 	["It opens once you have chosen; closing it clears its list."] = "Открывается после вашего выбора; когда вы его закрываете, список очищается.",
-	["Background Opacity"] = "Непрозрачность фона",
-	["How much the window's background hides what is behind it; at 0 %, only its rows show."] = "Насколько фон окна закрывает то, что за ним; при 0 % видны только строки.",
-	["Show the Border"] = "Показывать рамку",
-	["The window's frame with its title bar; without it, the background reaches to the window's edges."] = "Рамка окна с полосой заголовка; без неё фон доходит до краёв окна.",
 	["Once you have chosen on a roll, a window shows it with the group's other rolls as they go, and keeps every item rolled on until you close it; not where the game opens its own loot history window."] = "Когда вы сделали выбор в розыгрыше, окно покажет его вместе с другими розыгрышами группы по ходу дела и будет хранить все разыгранные предметы, пока вы его не закроете; кроме клиентов, где игра открывает своё окно истории добычи.",
 	["Loot Rolls"] = "Розыгрыши добычи",
 	["Roll History"] = "История розыгрышей",
@@ -629,4 +625,9 @@ ns.Locales.AddTranslation("ruRU", {
 
 	-- Modules/Rolls/Rolls.lua (1.0, the detection without the history)
 	["Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time."] = "Без истории розыгрышей учитываются только характеристики и тип предмета; с ней — ещё и что игрок нидил в группе и в прошлый раз.",
+
+	-- Modules/Rolls/Looks.lua
+
+	-- Modules/Rolls/Looks.lua
+	["Roll looks"] = "Виды розыгрышей",
 })

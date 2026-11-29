@@ -36,7 +36,7 @@ local LiveWindow = {}
 ns.Rolls.LiveWindow = LiveWindow
 
 local DropRow, History, Model = ns.Rolls.DropRow, ns.Rolls.History, ns.Rolls.Model
-local Panel = ns.Rolls.Panel
+local Panel, RollLooks = ns.Rolls.Panel, ns.Rolls.Looks
 
 LiveWindow.NAME = "LootomanLootRolls"
 LiveWindow.PAD = 12
@@ -178,24 +178,29 @@ end
 -- Where the template puts the background: under the title bar, inside the border.
 LiveWindow.BG_INSET = { left = 6, top = 20, right = 2, bottom = 2 }
 
--- The window's look, as its options say: its background's opacity, and its
--- border, the game's frame with the title bar; without it, the background
--- reaches to the window's edges, under the title and the close button.
+-- The window's look, as the look its profile names says (Looks.lua): its
+-- box, the game's background and frame with the title bar by default, drawn
+-- with the template's own; without the game's frame the background reaches
+-- to the window's edges, under the title and the close button. Its scale;
+-- its rows' gap and order, their texts and timers (Redraw).
 function LiveWindow.ApplyLook()
 	if not frame then
 		return
 	end
-	local bordered = Storage:Get("Rolls", "windowBorder") ~= false
-	frame.NineSlice:SetShown(bordered)
+	local look = RollLooks.Window()
+	frame.look = look
+	local box = look.window.box
+	ns.LookDraw.Box(frame, box, { where = "window", nineSlice = frame.NineSlice, flat = frame.Bg, level = frame:GetFrameLevel() })
 	local inset = LiveWindow.BG_INSET
 	frame.Bg:ClearAllPoints()
-	if bordered then
+	if box.border == "game" then
 		frame.Bg:SetPoint("TOPLEFT", inset.left, -inset.top)
 		frame.Bg:SetPoint("BOTTOMRIGHT", -inset.right, inset.bottom)
 	else
 		frame.Bg:SetAllPoints(frame)
 	end
-	frame.Bg:SetAlpha(math.max(0, math.min(100, tonumber(Storage:Get("Rolls", "windowOpacity")) or 100)) / 100)
+	frame:SetScale(look.window.place.scale / 100)
+	LiveWindow.Redraw()
 end
 
 -- Builds the window, hidden, with its first rows.
@@ -212,7 +217,12 @@ function LiveWindow.Build()
 	frame:EnableMouse(true)
 	frame:SetMovable(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
+	-- Dragged with the mouse while its look allows it.
+	frame:SetScript("OnDragStart", function(window)
+		if not frame.look or frame.look.window.place.drag then
+			window:StartMoving()
+		end
+	end)
 	frame:SetScript("OnDragStop", function(window)
 		window:StopMovingOrSizing()
 		keep(window)
@@ -374,7 +384,7 @@ local function tick()
 		end
 		local running = false
 		for _, row in ipairs(frame.rows) do
-			if row.entry and row.frame:IsShown() and row.timer and row.timer:IsShown() then
+			if row.entry and row.frame:IsShown() and row.timer and (row.timer:IsShown() or row.seconds:IsShown()) then
 				local share = timeShare(row.entry) or 0
 				DropRow.SetTimer(row, share)
 				running = running or share > 0
@@ -402,6 +412,19 @@ function LiveWindow.Redraw()
 			order[#order + 1] = entry
 		end
 	end
+	-- Newest at the bottom: each part's rows from the oldest.
+	local look = frame.look or RollLooks.Window()
+	if look.window.list.direction == "up" then
+		local function reverse(first, last)
+			while first < last do
+				order[first], order[last] = order[last], order[first]
+				first, last = first + 1, last - 1
+			end
+		end
+		reverse(1, top)
+		reverse(top + 1, #order)
+	end
+	local gap = look.window.list.gap
 	local choosing = rolling()
 	local y, shown, anyTimer = 0, 0, false
 	local lined = false
@@ -412,14 +435,15 @@ function LiveWindow.Redraw()
 			if index > top and shown > 0 and not lined then
 				lined = true
 				frame.line:ClearAllPoints()
-				frame.line:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -(y + math.floor(LiveWindow.LINE / 2) - LiveWindow.GAP))
+				frame.line:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -(y + math.floor(LiveWindow.LINE / 2) - gap))
 				frame.line:Show()
-				y = y + LiveWindow.LINE - LiveWindow.GAP
+				y = y + LiveWindow.LINE - gap
 			end
 			lined = lined or index > top
 			if not entry.view then
 				view.choosable = (index <= top) or nil
 				view.timer = choosing and timeShare(entry) or nil
+				view.timerTotal = entry.total
 			elseif type(view.timeShare) == "function" then
 				view.timer = view.timeShare()
 			end
@@ -430,9 +454,10 @@ function LiveWindow.Redraw()
 				guard(row)
 			end
 			row.entry, row.y = entry, y
+			row.look = look
 			row.frame:ClearAllPoints()
 			row.frame:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -y)
-			y = y + DropRow.Draw(row, view) + LiveWindow.GAP
+			y = y + DropRow.Draw(row, view) + gap
 			if entry.light then
 				entry.light = nil
 				DropRow.Light(row)

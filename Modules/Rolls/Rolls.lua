@@ -56,11 +56,11 @@ local Rolls = ns.Modules:Register({
 		spareFriends = true,
 		summary = true,
 		-- With the game's frames, the Loot Rolls window after the player's
-		-- choice, where the game does not open its own loot history window; its
-		-- background's opacity (per cent) and its border.
+		-- choice, where the game does not open its own loot history window.
 		liveWindow = true,
-		windowOpacity = 100,
-		windowBorder = true,
+		-- The looks the Loot Rolls window and the Roll Panel draw with (Looks.lua).
+		windowLook = "Default",
+		panelLook = "Default",
 		-- The roll history's filters.
 		historyMinQuality = 2,
 		historyMarkedOnly = false,
@@ -84,16 +84,6 @@ local Rolls = ns.Modules:Register({
 			tooltip = L["Once you have chosen on a roll, a window shows it with the group's other rolls as they go, and keeps every item rolled on until you close it; not where the game opens its own loot history window."],
 			note = L["It opens once you have chosen; closing it clears its list."],
 			enabledWhen = gameFrames },
-		{ kind = "slider", key = "windowOpacity", label = L["Background Opacity"], level = 3, min = 0, max = 100, step = 10, format = L["%d %%"],
-			tooltip = L["How much the window's background hides what is behind it; at 0 %, only its rows show."],
-			enabledWhen = function()
-				return not gameFrames() or ns.Storage:Get("Rolls", "liveWindow") == true
-			end },
-		{ kind = "checkbox", key = "windowBorder", label = L["Show the Border"], level = 3,
-			tooltip = L["The window's frame with its title bar; without it, the background reaches to the window's edges."],
-			enabledWhen = function()
-				return not gameFrames() or ns.Storage:Get("Rolls", "liveWindow") == true
-			end },
 		{ kind = "suggestion",
 			text = function()
 				return L["Advice on whether to need comes with %s, which is not installed."]:format(ns.Rolls.NeedAdvice.Suggested().NAME)
@@ -203,7 +193,7 @@ end
 -- goes to the journal, and the game's frame is untouched, so rolling works.
 local function draw(panel, frame, rollID)
 	local ok = xpcall(function()
-		Panel.Show(panel, frame, Rolls.View(rollID))
+		Panel.Show(panel, frame, Rolls.View(rollID), nil, ns.Rolls.Looks.Panel())
 	end, Compat.ReportError)
 	if not ok then
 		panel.frame:Hide()
@@ -431,8 +421,8 @@ function Rolls:OnEnable()
 				refreshPanels()
 			elseif key == "history" and value then
 				Groups.Login()
-			elseif key == "windowOpacity" or key == "windowBorder" then
-				ns.Rolls.LiveWindow.ApplyLook()
+			elseif key == "windowLook" or key == "panelLook" then
+				ns.Rolls.Looks.Changed()
 			end
 			ns.Rolls.Marks.Invalidate()
 			Rolls.RedrawAll()

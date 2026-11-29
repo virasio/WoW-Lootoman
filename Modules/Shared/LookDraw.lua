@@ -22,7 +22,8 @@ local LookParts = ns.LookParts
 -- options: where ("window" or nil); margin, how far a soft edge reaches
 -- past the rect (default 8); pad, how far a fill without a soft edge reaches
 -- past it (default 0); level, the frame level under the holder's content;
--- nineSlice, a window's own NineSlice to use for its game border; onHolder,
+-- nineSlice and flat, a window's own NineSlice and flat background to use
+-- for its game border and its game fill; onHolder,
 -- to draw on the holder itself rather than on a frame behind it (a row,
 -- whose own textures then stay over its box).
 local LookDraw = {}
@@ -195,9 +196,11 @@ function LookDraw.Box(holder, part, options)
 		box.plain:Hide()
 	end
 	if part.fill == "game" and window and not soft then
-		local flat = windowFill(box)
+		local flat = options.flat or windowFill(box)
 		flat:SetAlpha(alpha)
 		flat:Show()
+	elseif options.flat then
+		options.flat:Hide()
 	elseif box.flat then
 		box.flat:Hide()
 	end

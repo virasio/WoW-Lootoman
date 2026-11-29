@@ -278,7 +278,7 @@ local function draw(roll)
 		roll.card.frame.timer:SetValue(math.max(0, Demo.LENGTH - (Compat.GetTime() - roll.started)))
 		-- Its panel as a real roll's: while Show Who Rolled What is on.
 		if Storage:Get("Rolls", "panels") then
-			Panel.Show(roll.card.panel, roll.card.frame, view)
+			Panel.Show(roll.card.panel, roll.card.frame, view, nil, ns.Rolls.Looks.Panel())
 		else
 			Panel.Hide(roll.card.panel)
 		end

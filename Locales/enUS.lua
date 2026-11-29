@@ -557,10 +557,6 @@ ns.Locales.AddEnglish({
 	"Rolling…",
 	"All passed",
 	"It opens once you have chosen; closing it clears its list.",
-	"Background Opacity",
-	"How much the window's background hides what is behind it; at 0 %, only its rows show.",
-	"Show the Border",
-	"The window's frame with its title bar; without it, the background reaches to the window's edges.",
 	"Once you have chosen on a roll, a window shows it with the group's other rolls as they go, and keeps every item rolled on until you close it; not where the game opens its own loot history window.",
 	"Loot Rolls",
 	"Roll History",
@@ -636,4 +632,9 @@ ns.Locales.AddEnglish({
 
 	-- Modules/Rolls/Rolls.lua (1.0, the detection without the history)
 	"Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time.",
+
+	-- Modules/Rolls/Looks.lua
+
+	-- Modules/Rolls/Looks.lua
+	"Roll looks",
 })

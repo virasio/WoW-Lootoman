@@ -188,6 +188,7 @@ function methods:SetEnabled(enabled) self.enabled = enabled end
 -- A status bar's range and value.
 function methods:SetMinMaxValues(low, high) self.range = { low, high } end
 function methods:SetValue(value) self.value = value end
+function methods:SetStatusBarColor(r, g, b) self.statusBarColor = { r, g, b } end
 function methods:GetValue() return self.value end
 -- A panel template's title (DefaultPanelFlatTemplate's SetTitle).
 function methods:SetTitle(text) self.title = text end

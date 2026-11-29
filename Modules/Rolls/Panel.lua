@@ -13,6 +13,7 @@ local Panel = {}
 ns.Rolls.Panel = Panel
 
 local STATE = ns.Rules.Need.STATE
+local RollLooks = ns.Rolls.Looks
 
 Panel.WIDTH = 190
 Panel.LINE = 15
@@ -108,43 +109,59 @@ function Panel.New(parent)
 	end
 	frame:SetSize(Panel.WIDTH, Panel.LINE + 2 * Panel.PAD)
 	frame:Hide()
-	frame.background = frame:CreateTexture(nil, "BACKGROUND")
-	frame.background:SetAllPoints(frame)
-	frame.background:SetColorTexture(0, 0, 0, 0.75)
-	-- A thin edge in the gold of the game's loot toasts.
-	frame.edges = {}
-	for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-		local edge = frame:CreateTexture(nil, "BORDER")
-		edge:SetColorTexture(0.6, 0.5, 0.25, 0.8)
-		edge:SetPoint(side[1], frame, side[1], 0, 0)
-		edge:SetPoint(side[2], frame, side[2], 0, 0)
-		if side[1]:match("TOP") and side[2]:match("TOP") or side[1]:match("BOTTOM") and side[2]:match("BOTTOM") then
-			edge:SetHeight(1)
-		else
-			edge:SetWidth(1)
-		end
-		frame.edges[#frame.edges + 1] = edge
-	end
 	panel.frame = frame
 	panel.lines = {}
 	for index = 1, Panel.GROUP do
 		panel.lines[index] = newLine(panel, index)
 	end
+	-- Its box (by default dark, with a thin edge in the gold of the game's
+	-- loot toasts) and its texts, as its look says.
+	Panel.ApplyLook(panel, RollLooks.DEFAULT)
 	return panel
+end
+
+-- A panel's look (Looks.lua, as it is drawn): its box, drawn on the panel
+-- itself, its lines' texts; and what its other drawing reads (the side, the
+-- offset, the raid's lines). Drawn again only when the look changed.
+function Panel.ApplyLook(panel, look)
+	if panel.look == look then
+		return
+	end
+	panel.look = look
+	ns.LookDraw.Box(panel.frame, look.panel.box, { onHolder = true })
+	for _, line in ipairs(panel.lines) do
+		ns.LookDraw.Text(line.text, look.texts.names)
+		ns.LookDraw.Text(line.roll, look.texts.rolls)
+	end
+end
+
+-- A name as the panel's look shows it: in its class colour, or plain when
+-- the names have a colour of their own.
+local function nameOf(panel, player)
+	if panel.look.texts.names.colorMode == "own" then
+		return player.name or "?"
+	end
+	return Panel.ClassName(player.name, player.class)
 end
 
 -- Places a panel beside a frame: at its right, at its left when the right
 -- would run off the screen; side "right" keeps it at the right (Edit Mode's
 -- look-alikes, under the selection).
+-- Beside a frame: on the side given, else the look's (its right, or its
+-- left; where there is room: at its right, or its left when the right would
+-- run off the screen), its offset away.
 function Panel.Place(panel, frame, side)
+	local look = panel.look.panel
+	side = side or (look.side ~= "auto" and look.side or nil)
+	local gap = look.offset
 	local right = frame.GetRight and frame:GetRight()
 	local screen = UIParent.GetRight and UIParent:GetRight()
 	panel.frame:ClearAllPoints()
-	if side ~= "right" and type(right) == "number" and type(screen) == "number" and right + Panel.GAP + Panel.WIDTH > screen then
-		panel.frame:SetPoint("RIGHT", frame, "LEFT", -Panel.GAP, 0)
+	if side == "left" or (side ~= "right" and type(right) == "number" and type(screen) == "number" and right + gap + Panel.WIDTH > screen) then
+		panel.frame:SetPoint("RIGHT", frame, "LEFT", -gap, 0)
 		panel.side = "left"
 	else
-		panel.frame:SetPoint("LEFT", frame, "RIGHT", Panel.GAP, 0)
+		panel.frame:SetPoint("LEFT", frame, "RIGHT", gap, 0)
 		panel.side = "right"
 	end
 end
@@ -211,7 +228,7 @@ local function drawGroup(panel, view)
 		line.player = player
 		line.icon:SetAtlas(Panel.ICONS[player.state] or Panel.ICONS[STATE.NONE])
 		line.icon:Show()
-		line.text:SetText(Panel.ClassName(player.name, player.class) .. (player.mark or ""))
+		line.text:SetText(nameOf(panel, player) .. (player.mark or ""))
 		line.text:SetAlpha((view.leader and not player.isLeader and not view.winner) and 0.8 or 1)
 		line.roll:SetText(player.roll and tostring(player.roll) or "")
 		line.self:SetShown(player.isSelf == true)
@@ -251,7 +268,7 @@ local function drawRaid(panel, view)
 	local rows = {}
 	local top = view.winner or view.leader
 	if top then
-		rows[#rows + 1] = { text = ("%s %s"):format(top.roll and tostring(top.roll) or "", Panel.ClassName(top.name, top.class)),
+		rows[#rows + 1] = { text = ("%s %s"):format(top.roll and tostring(top.roll) or "", nameOf(panel, top)),
 			winner = view.winner ~= nil, tooltip = { Panel.ClassName(top.name, top.class), Panel.ChoiceName(top.state) } }
 	else
 		rows[#rows + 1] = { text = L["Waiting for the rolls…"] }
@@ -261,7 +278,7 @@ local function drawRaid(panel, view)
 		needLines[#needLines + 1] = ("%s %s"):format(Panel.ClassName(player.name, player.class), player.roll and tostring(player.roll) or "")
 	end
 	rows[#rows + 1] = { text = view.needLine or (L["Need: %d"]):format(#needs), tooltip = needLines, icon = Panel.ICONS[STATE.NEED] }
-	if view.ninjas and #view.ninjas > 0 then
+	if view.ninjas and #view.ninjas > 0 and panel.look.lines.squares then
 		rows[#rows + 1] = { squares = view.ninjas }
 	end
 	local counts = {}
@@ -351,7 +368,10 @@ function Panel.DrawSquares(panel, line, ninjas)
 end
 
 -- Draws a view (Model.View, with what the marks add) on a panel.
-function Panel.Draw(panel, view)
+function Panel.Draw(panel, view, look)
+	if look then
+		Panel.ApplyLook(panel, look)
+	end
 	clear(panel)
 	panel.view = view
 	if not view then
@@ -363,7 +383,7 @@ function Panel.Draw(panel, view)
 		line.text:SetText(L["Waiting for the rolls…"])
 		line:Show()
 		resize(panel, 1)
-	elseif #view.players > Panel.GROUP then
+	elseif #view.players >= panel.look.lines.raidFrom then
 		drawRaid(panel, view)
 	else
 		drawGroup(panel, view)
@@ -371,8 +391,12 @@ function Panel.Draw(panel, view)
 	panel.frame:Show()
 end
 
--- Shows a panel beside a frame with a view.
-function Panel.Show(panel, frame, view, side)
+-- Shows a panel beside a frame with a view, in a look (as it is drawn;
+-- without one, the look it has).
+function Panel.Show(panel, frame, view, side, look)
+	if look then
+		Panel.ApplyLook(panel, look)
+	end
 	Panel.Place(panel, frame, side)
 	panel.anchor = frame
 	Panel.Draw(panel, view)

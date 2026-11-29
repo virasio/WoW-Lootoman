@@ -126,6 +126,7 @@ describe("share and import dialogs", function()
 			assert.same({
 				"Fast autoloot options [x]", "Junk options [x]", "  Junk List [x]", "Loot feed options [x]", "  Position [x]", "  Use look “Default” [x]",
 				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "# Loot feed looks", "  Default [x]", "  Raid [ ]",
+				"# Roll looks", "  Default [ ]",
 			}, shown(frame))
 		end)
 
@@ -140,7 +141,8 @@ describe("share and import dialogs", function()
 		it("leaves the parts under the loot feed's settings out without them, and Use look without its look", function()
 			tick(frame, "Default", false)
 			assert.same({ "Fast autoloot options [x]", "Junk options [x]", "  Junk List [x]", "Loot feed options [x]", "  Position [x]", "  Use look “Default” (off)",
-				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "# Loot feed looks", "  Default [ ]", "  Raid [ ]" }, shown(frame))
+				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "# Loot feed looks", "  Default [ ]", "  Raid [ ]",
+				"# Roll looks", "  Default [ ]" }, shown(frame))
 			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls" }, read().names)
 			tick(frame, "Default", true)
 			tick(frame, "Loot feed options", false)

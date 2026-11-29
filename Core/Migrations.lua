@@ -109,12 +109,20 @@ Migrations.account = {
 		end
 	end,
 	-- 6 (1.0): the loot rolls lose their switch, Track Loot Rolls
-	-- (Migrations.RollsFrom).
+	-- (Migrations.RollsFrom), and the Loot Rolls window's opacity and border
+	-- become a roll look (Migrations.RollLookFrom).
 	function(db)
-		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+		local names = {}
+		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			names[#names + 1] = name
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local profile = db.profiles[name]
 			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
 			if modules then
 				Migrations.RollsFrom(modules)
+				Migrations.RollLookFrom(db, name, modules)
 			end
 		end
 	end,
@@ -142,6 +150,47 @@ function Migrations.RollsFrom(modules)
 		rolls.rollIn = "window"
 	end
 	rolls.hideGameFrames = nil
+	if next(rolls) == nil then
+		modules.Rolls = nil
+	end
+end
+
+-- The Loot Rolls window's opacity (per cent) and border of a profile of 0.7
+-- as a roll look the profile's window uses: the window's box with that
+-- opacity, and without the game's frame when it had no border. A profile with
+-- both at their defaults needs none; profiles with the same ones share one
+-- look, named after the first of them by name (the profile Default's
+-- "Default Profile", since Default is the store's own).
+function Migrations.RollLookFrom(db, profileName, modules)
+	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
+	if not rolls then
+		return
+	end
+	local opacity, border = rolls.windowOpacity, rolls.windowBorder
+	rolls.windowOpacity, rolls.windowBorder = nil, nil
+	local box = {}
+	if type(opacity) == "number" and opacity ~= 100 and opacity >= 0 and opacity <= 100 then
+		box.opacity = opacity
+	end
+	if border == false then
+		box.border = "none"
+	end
+	if next(box) then
+		local looks = ensureTable(ensureTable(db, "sections"), "rollLooks")
+		local found
+		for name, look in pairs(looks) do
+			local kept = type(look) == "table" and type(look.window) == "table" and look.window.box
+			if type(kept) == "table" and kept.opacity == box.opacity and kept.border == box.border and next(look, next(look)) == nil
+				and next(look.window, next(look.window)) == nil then
+				found = name
+			end
+		end
+		if not found then
+			found = profileName == "Default" and "Default Profile" or profileName
+			looks[found] = { window = { box = box } }
+		end
+		rolls.windowLook = found
+	end
 	if next(rolls) == nil then
 		modules.Rolls = nil
 	end
