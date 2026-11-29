@@ -263,7 +263,9 @@ end
 -- What the label shows. shown: nil for nothing, else { look = a highlights'
 -- look as it is drawn, name, hasName }: the icon when the target has a
 -- cursor; the name, when the look asks for it and the target has one; laid
--- out as the look says (Sparkles.Layout).
+-- out as the look says (Sparkles.Layout). The sparkles are shown again on
+-- every tick: the label is laid out again only when the look (the same
+-- table until a look changes) or what shows has changed.
 function Sparkles.Label(shown)
 	local label = Sparkles.Create().label
 	if not shown then
@@ -275,7 +277,10 @@ function Sparkles.Label(shown)
 	if hasName then
 		label.name:SetText(shown.name)
 	end
-	Sparkles.Layout(label, shown.look, hasIcon, hasName)
+	if label.laidLook ~= shown.look or label.laidIcon ~= hasIcon or label.laidName ~= hasName then
+		Sparkles.Layout(label, shown.look, hasIcon, hasName)
+		label.laidLook, label.laidIcon, label.laidName = shown.look, hasIcon, hasName
+	end
 	label:SetShown(hasIcon or hasName)
 end
 

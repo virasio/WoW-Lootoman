@@ -556,6 +556,26 @@ describe("gathering highlights' sparkles", function()
 		assert.same({ 32, 32, { "CENTER", frame, "CENTER", 0, 55 } }, { label.icon.width, label.icon.height, label.points[1] })
 	end)
 
+	it("lay the label out again only when the look or what shows changes, not on every tick", function()
+		target(HERB)
+		local laid, layout = 0, Sparkles.Layout
+		Sparkles.Layout = function(...)
+			laid = laid + 1
+			return layout(...)
+		end
+		for _ = 1, 5 do
+			module:Evaluate(true)
+		end
+		assert.equals(0, laid)
+		set("icon", "size", 30)
+		assert.equals(1, laid)
+		-- No name any more: laid out again, the icon alone.
+		Test.state.softInteractName = ""
+		module:Evaluate(true)
+		assert.equals(2, laid)
+		Sparkles.Layout = layout
+	end)
+
 	it("lay a plate under the icon and the name together, as the look's box", function()
 		target(HERB)
 		local label = Sparkles.Create().label
