@@ -116,6 +116,20 @@ describe("the Loot Rolls window in Edit Mode", function()
 		assert.is_false(frame:IsShown())
 	end)
 
+	it("stays after Edit Mode for a real roll that came in while it was open", function()
+		start()
+		lib.SetLayout("Modern")
+		ns.Storage:Set("Rolls", "rollIn", "window")
+		local frame = LiveWindow.Frame()
+		lib.Fire("enter")
+		ns.Compat.Test.StartRoll(7, { name = "Mail Helm", link = "|cff1eff00|Hitem:100::::::::40|h[Mail Helm]|h|r", quality = 2,
+			canNeed = true, canGreed = true })
+		assert.equals(3, frame.count)
+		lib.Fire("exit")
+		-- Only the real roll is left, still to choose on.
+		assert.same({ true, 1, 7 }, { frame:IsShown(), frame.count, frame.rows[1].entry.rollID })
+	end)
+
 	it("keeps its place per Edit Mode layout, dragged in Edit Mode or with the mouse", function()
 		start()
 		lib.SetLayout("Modern")

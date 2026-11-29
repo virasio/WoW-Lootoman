@@ -675,7 +675,8 @@ end
 
 -- Edit Mode: the window shows two made-up rolls where it stands, one to
 -- choose on and one chosen, so it can be picked and moved; they go when Edit
--- Mode closes, and the window with them unless it showed rolls of its own.
+-- Mode closes, and the window with them unless it has rolls of its own (from
+-- before, or come in meanwhile).
 local previewViews
 function LiveWindow.Preview(active)
 	if not frame then
@@ -697,7 +698,8 @@ function LiveWindow.Preview(active)
 				table.remove(entries, index)
 			end
 		end
-		if views.wasShown then
+		-- A real roll may have come in meanwhile: the window stays for it.
+		if views.wasShown or #entries > 0 then
 			LiveWindow.Redraw()
 		else
 			LiveWindow.Hide()
