@@ -108,7 +108,16 @@ function methods:SetResizable(resizable) self.resizable = resizable end
 function methods:SetClipsChildren(clips) self.clipsChildren = clips end
 function methods:SetResizeBounds(...) self.resizeBounds = { ... } end
 function methods:StartSizing(point, fromMouse) self.sizing, self.sizingFromMouse = point, fromMouse end
-function methods:StopMovingOrSizing() self.sizing = nil end
+function methods:StopMovingOrSizing() self.sizing, self.moving = nil, nil end
+function methods:StartMoving() self.moving = true end
+function methods:RegisterForDrag(...) self.dragButtons = { ... } end
+-- A frame's centre, in its own scale: where a test put it (frame.center), as
+-- the client knows it after a drag.
+function methods:GetCenter()
+	if self.center then
+		return self.center[1], self.center[2]
+	end
+end
 function methods:SetAttribute(name, value)
 	if not blocked(self, "SetAttribute") then
 		self.attributes = self.attributes or {}

@@ -342,3 +342,77 @@ describe("Edit Mode without LibEditMode", function()
 		assert.matches("Edit Mode: LibEditMode not found", table.concat(ns.Diagnostics.Section().selfTest.lines, "\n"))
 	end)
 end)
+
+-- A frame the player may drag with the mouse outside Edit Mode too (a look's
+-- "Move with the Mouse"): where it is dropped is its place in the layout in
+-- use, as Edit Mode keeps it.
+describe("Edit Mode and dragging with the mouse", function()
+	local ns, lib, module, frame, allowed
+
+	before_each(function()
+		lib = newLibEditMode()
+		rawset(_G, "LibStub", function(name) return name == "LibEditMode" and lib or nil end)
+		ns = Loader.LoadAddon()
+		Loader.Start(ns)
+		_G.UIParent:SetSize(1600, 900)
+		module = ns.Modules:Register({ name = "TestWindow", defaults = { enabled = true } })
+		frame = _G.CreateFrame("Frame", nil, _G.UIParent)
+		allowed = true
+		ns.EditMode.Register(module, frame, { default = { point = "LEFT", x = 40, y = 0 } })
+		ns.EditMode.Draggable(frame, function()
+			return allowed
+		end)
+		lib.SetLayout("Modern")
+	end)
+
+	local function drop(x, y)
+		frame.scripts.OnDragStart(frame)
+		frame.center = { x, y }
+		frame.scripts.OnDragStop(frame)
+	end
+
+	local function saved()
+		return ns.Storage:GetSection("positions").TestWindow
+	end
+
+	it("keep where it is dropped as its place in the layout in use, by its centre", function()
+		assert.is_true(frame.movable)
+		drop(1000, 300)
+		assert.same({ Modern = { point = "CENTER", x = 200, y = -150 } }, saved())
+		assert.same({ "CENTER", 200, -150 }, frame.points[#frame.points])
+	end)
+
+	it("keep the place in the frame's own scale", function()
+		frame:SetScale(2)
+		drop(500, 225)
+		assert.same({ point = "CENTER", x = 100, y = 0 }, saved().Modern)
+	end)
+
+	it("keep each layout's own place", function()
+		drop(1000, 300)
+		lib.SetLayout("Classic")
+		assert.same({ "LEFT", 40, 0 }, frame.points[#frame.points])
+		drop(400, 450)
+		assert.same({ point = "CENTER", x = -400, y = 0 }, saved().Classic)
+		lib.SetLayout("Modern")
+		assert.same({ "CENTER", 200, -150 }, frame.points[#frame.points])
+	end)
+
+	it("not move while the look keeps it in Edit Mode only, nor in Edit Mode", function()
+		allowed = false
+		frame.scripts.OnDragStart(frame)
+		assert.is_nil(frame.moving)
+		frame.scripts.OnDragStop(frame)
+		assert.is_nil(saved())
+		allowed = true
+		lib.Fire("enter")
+		frame.scripts.OnDragStart(frame)
+		assert.is_nil(frame.moving)
+	end)
+
+	it("keep nothing for a frame it does not place, or one without a centre", function()
+		assert.is_false(ns.EditMode.SavePosition(_G.CreateFrame("Frame")))
+		frame.center = nil
+		assert.is_false(ns.EditMode.SavePosition(frame))
+	end)
+end)
