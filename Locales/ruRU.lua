@@ -283,6 +283,10 @@ ns.Locales.AddTranslation("ruRU", {
 	["Drag an item here to keep it."] = "Перетащите сюда предмет, чтобы оставить его.",
 	["Suggestions about quests are better with QuestieDB, which knows every quest an item is for."] = "Предложения по заданиям точнее с QuestieDB: он знает все задания, для которых нужен предмет.",
 	["Copy the QuestieDB Address"] = "Скопировать адрес QuestieDB",
+	["Auction prices come with Auctionator, which is not installed."] = "Цены аукциона даёт Auctionator, а он не установлен.",
+	["Copy the Auctionator Address"] = "Скопировать адрес Auctionator",
+	["Auction Prices"] = "Цены аукциона",
+	["Which addon's auction prices come first. Where it has no price for an item, the other's is used, then the merchant's."] = "Чьи цены аукциона брать в первую очередь. Если у него нет цены предмета, берётся цена другого, затем цена торговца.",
 	["The game cannot open a browser: copy the address and open it in yours."] = "Игра не может открыть браузер: скопируйте адрес и откройте его в своём.",
 	["Copy the address (Ctrl+C, or Cmd+C on a Mac) and open it in your browser."] = "Скопируйте адрес (Ctrl+C, на Mac — Cmd+C) и откройте его в браузере.",
 	["Suggestions"] = "Предложения",
@@ -333,7 +337,7 @@ ns.Locales.AddTranslation("ruRU", {
 	["Sell Junk"] = "Продать хлам",
 	["This item is now in an equipment set; nothing was deleted."] = "Этот предмет теперь в комплекте экипировки, ничего не удалено.",
 	["Drag an item here to mark it as junk."] = "Перетащите сюда предмет, чтобы пометить его как хлам.",
-	["Auction price: %s"] = "Цена на аукционе: %s",
+	["Auction price (%s): %s"] = "Цена на аукционе (%s): %s",
 	["Its bag is left out of junk selling."] = "Его сумка исключена из продажи хлама.",
 
 	-- Modules/Junk/TossButton.lua

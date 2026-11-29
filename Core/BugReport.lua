@@ -20,7 +20,7 @@ BugReport.MAX = 30000
 BugReport.LOG_LINES = 100
 -- The addons a report may need to know about: bags, prices, quests,
 -- nameplates and loot, as their folders are named.
-BugReport.ADDONS = { "Auctionator", "QuestieDB", "Questie", "Baganator", "Bagnon", "AdiBags", "ArkInventory", "BetterBags",
+BugReport.ADDONS = { "Auctionator", "TradeSkillMaster", "QuestieDB", "Questie", "Baganator", "Bagnon", "AdiBags", "ArkInventory", "BetterBags",
 	"ElvUI", "Platynator", "Plater", "Plumber", "SpeedyAutoLoot", "BugSack", "Lueur", "Ogiroll", "KeepOrToss", "Scrap",
 	"ForeverLootSparkles" }
 

@@ -131,6 +131,10 @@ files["Integrations/Auctionator.lua"] = {
 	read_globals = { "Auctionator" },
 }
 
+files["Integrations/TSM.lua"] = {
+	read_globals = { "TSM_API" },
+}
+
 files["Integrations/QuestieDB.lua"] = {
 	read_globals = { "LibQuestieDB" },
 }

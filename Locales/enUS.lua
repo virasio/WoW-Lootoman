@@ -290,6 +290,10 @@ ns.Locales.AddEnglish({
 	"Drag an item here to keep it.",
 	"Suggestions about quests are better with QuestieDB, which knows every quest an item is for.",
 	"Copy the QuestieDB Address",
+	"Auction prices come with Auctionator, which is not installed.",
+	"Copy the Auctionator Address",
+	"Auction Prices",
+	"Which addon's auction prices come first. Where it has no price for an item, the other's is used, then the merchant's.",
 	"The game cannot open a browser: copy the address and open it in yours.",
 	"Copy the address (Ctrl+C, or Cmd+C on a Mac) and open it in your browser.",
 	"Suggestions",
@@ -340,7 +344,7 @@ ns.Locales.AddEnglish({
 	"Sell Junk",
 	"This item is now in an equipment set; nothing was deleted.",
 	"Drag an item here to mark it as junk.",
-	"Auction price: %s",
+	"Auction price (%s): %s",
 	"Its bag is left out of junk selling.",
 
 	-- Modules/Junk/TossButton.lua

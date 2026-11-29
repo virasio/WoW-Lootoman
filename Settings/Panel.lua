@@ -342,7 +342,7 @@ end
 
 -- A choice of a module setting: its label, then a dropdown (NewDropdown)
 -- with a radio for each choice ({ value, label }). options: indent, gap,
--- requires, enabledWhen, tooltip. Returns the dropdown.
+-- requires, enabledWhen, tooltip, visible. Returns the dropdown.
 function MainPage:AddChoice(module, key, label, choices, options)
 	options = options or {}
 	local row = self:NewRow()
@@ -357,7 +357,7 @@ function MainPage:AddChoice(module, key, label, choices, options)
 		end
 	end)
 	self:AddRow(label, dropdown, { indent = options.indent, gap = options.gap, height = Panel.DROPDOWN_HEIGHT, tooltip = options.tooltip,
-		kind = "choice" })
+		kind = "choice", visible = options.visible })
 	self:OnRefresh(function()
 		local isEnabled = enabled(options.requires, options.enabledWhen)
 		setTextEnabled(row.label, isEnabled)
@@ -672,7 +672,7 @@ local function addModule(page, module, indent, parent, parentWhen)
 				columns = setting.columns })
 		elseif setting.kind == "choice" then
 			page:AddChoice(module.name, setting.key, setting.label, setting.choices, { indent = settingIndent, gap = setting.gap,
-				requires = requires, enabledWhen = setting.enabledWhen, tooltip = setting.tooltip })
+				requires = requires, enabledWhen = setting.enabledWhen, tooltip = setting.tooltip, visible = setting.visible })
 		elseif setting.kind == "slider" then
 			page:AddSlider(module.name, setting.key, setting.label, setting, { indent = settingIndent, gap = setting.gap, requires = requires,
 				enabledWhen = setting.enabledWhen, tooltip = setting.tooltip })

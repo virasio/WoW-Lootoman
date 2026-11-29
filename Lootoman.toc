@@ -69,6 +69,7 @@ Providers\Bags.lua
 Providers\Prices.lua
 
 Integrations\Auctionator.lua
+Integrations\TSM.lua
 Integrations\QuestieDB.lua
 Integrations\ForeverLevelingBiS.lua
 Integrations\Pawn.lua

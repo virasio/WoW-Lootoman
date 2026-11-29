@@ -63,7 +63,7 @@ describe("Junk module", function()
 		for _, entry in ipairs(ns.SettingsPanel.main.items) do
 			texts[#texts + 1] = tostring(entry.text)
 		end
-		assert.is_true(table.concat(texts, "|"):find("Enable Junk Management|Suggestions about quests are better with QuestieDB, which knows every quest an item is for.|Edit the Junk List|Loot Window Button|Style|Bag Window Button|At Merchants|Suggestions|Quest Done|Leftovers from Quests", 1, true) ~= nil)
+		assert.is_true(table.concat(texts, "|"):find("Enable Junk Management|Suggestions about quests are better with QuestieDB, which knows every quest an item is for.|Auction prices come with Auctionator, which is not installed.|Edit the Junk List|Loot Window Button|Style|Bag Window Button|At Merchants|Auction Prices|Suggestions|Quest Done|Leftovers from Quests", 1, true) ~= nil)
 		-- Fast autoloot's last item is the box of the game's Auto Loot settings;
 		-- a divider between the two.
 		assert.is_true(table.concat(texts, "|"):find("Confirm Bind%-on%-Pickup Items when Alone||nil|Enable Junk Management") ~= nil)
@@ -125,6 +125,69 @@ describe("Junk module", function()
 		it("is not there while QuestieDB works", function()
 			local items = page(true)
 			assert.is_false(items[SUGGESTION].visible())
+		end)
+	end)
+
+	describe("where auction prices come from", function()
+		local function page(addons)
+			SettingsAPI.Install()
+			ns = Loader.LoadAddon({ skip = {} })
+			if addons.auctionator then
+				rawset(_G, "Auctionator", { API = { v1 = { GetAuctionPriceByItemLink = function() end } } })
+				ns.Compat.Test.state.addons.Auctionator = true
+			end
+			if addons.tsm then
+				rawset(_G, "TSM_API", { ToItemString = function() end, GetCustomPriceValue = function() end })
+				ns.Compat.Test.state.addons.TradeSkillMaster = true
+			end
+			Loader.Start(ns)
+			local found = {}
+			for _, entry in ipairs(ns.SettingsPanel.main.items) do
+				if entry.text then
+					found[entry.text] = entry
+				end
+			end
+			return found
+		end
+
+		after_each(function()
+			rawset(_G, "Auctionator", nil)
+			rawset(_G, "TSM_API", nil)
+		end)
+
+		local SUGGESTION = "Auction prices come with Auctionator, which is not installed."
+
+		local function shown(items)
+			return { items[SUGGESTION].visible(), items["Auction Prices"].visible() }
+		end
+
+		it("suggests Auctionator with neither installed, and copies its address", function()
+			local items = page({})
+			assert.same({ true, false }, shown(items))
+			local copy = items[SUGGESTION].region.button
+			copy.scripts.OnClick(copy)
+			assert.equals("https://www.curseforge.com/wow/addons/auctionator", rawget(_G, ns.SettingsPanel.COPY_NAME).box:GetText())
+		end)
+
+		it("shows nothing with one of them", function()
+			assert.same({ false, false }, shown(page({ auctionator = true })))
+			assert.same({ false, false }, shown(page({ tsm = true })))
+		end)
+
+		it("offers the choice between them with both, Auctionator first by default", function()
+			local items = page({ auctionator = true, tsm = true })
+			assert.same({ false, true }, shown(items))
+			assert.equals("choice", items["Auction Prices"].kind)
+			local dropdown
+			for _, frame in ipairs(Loader.ui.frames) do
+				if frame.parent == items["Auction Prices"].region and frame.dropdown then
+					dropdown = frame
+				end
+			end
+			local menu = Loader.ui.OpenMenu(dropdown)
+			assert.same({ "Auctionator", "TSM" }, { menu.entries[1].text, menu.entries[2].text })
+			menu.entries[2].setSelected("tsm")
+			assert.equals("tsm", ns.Storage:Get("Junk", "priceSource"))
 		end)
 	end)
 end)

@@ -228,9 +228,9 @@ function GridMixin:ShowTooltip(button)
 	if TooltipUtil.ShouldDoItemComparison(GameTooltip) then
 		GameTooltip_ShowCompareItem(GameTooltip)
 	end
-	local auction = Prices.Auction(entry.item)
+	local auction, source = Prices.Auction(entry.item)
 	if auction then
-		GameTooltip:AddLine(L["Auction price: %s"]:format(GetMoneyString(auction, true)), 1, 1, 1)
+		GameTooltip:AddLine(L["Auction price (%s): %s"]:format(source, GetMoneyString(auction, true)), 1, 1, 1)
 	end
 	if entry.kept then
 		GameTooltip:AddLine(L["Its bag is left out of junk selling."], 1, 0.82, 0)

@@ -10,13 +10,19 @@ local Compat, Prices, SelfTest = ns.Compat, ns.Prices, ns.SelfTest
 --
 -- Used only while Auctionator is loaded and the function is there. A call that
 -- raises an error turns the integration off until the next login; the
--- self-test shows the error, and prices fall back to the vendor price.
+-- self-test shows the error, and prices come from another source or from
+-- merchants.
 ns.Integrations = ns.Integrations or {}
 local Integration = {}
 ns.Integrations.Auctionator = Integration
 
 local ADDON = "Auctionator"
 local CALLER = "Lootoman"
+-- Its key in the choice of where auction prices come from, and its name.
+Integration.KEY = "auctionator"
+Integration.NAME = "Auctionator"
+-- Where to get it: the game cannot open it, so the options page copies it.
+Integration.ADDRESS = "https://www.curseforge.com/wow/addons/auctionator"
 
 local failure
 
@@ -40,6 +46,13 @@ function Integration.State()
 		return "noApi"
 	end
 	return "working"
+end
+
+-- Whether it is installed as a source of prices: loaded with its API, even
+-- if an error turned it off since.
+function Integration.Installed()
+	local state = Integration.State()
+	return state == "working" or state == "failed"
 end
 
 -- The auction price of one item, in copper, or nil.
