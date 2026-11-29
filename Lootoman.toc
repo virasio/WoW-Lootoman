@@ -112,7 +112,9 @@ Modules\LootFeed\LookWindow.lua
 Modules\LootFeed\Debug.lua
 
 Modules\Highlights\GameSettings.lua
+Modules\Highlights\Looks.lua
 Modules\Highlights\Sparkles.lua
+Modules\Highlights\LookWindow.lua
 Modules\Highlights\Highlights.lua
 Modules\RollFrames\RollFrames.lua
 Modules\Rolls\Model.lua

@@ -28,28 +28,25 @@ local function eitherGathering()
 	return Storage:Get("Highlights", "herbs") or Storage:Get("Highlights", "ore") or Storage:Get("Highlights", "skinning")
 end
 
-local function showsName()
-	return Storage:Get("Highlights", "label") == "name"
-end
-
-local function showsLabel()
-	return Storage:Get("Highlights", "label") ~= "none"
-end
-
 local Highlights = ns.Modules:Register({
 	name = "Highlights",
 	title = L["Gathering highlights"],
 	switchLabel = L["Highlight Lootable Objects"],
 	description = L["The object you are about to loot sparkles: the one your Interact key would use, within about 15 yards."],
 	defaults = { enabled = true, herbs = true, ore = true, chests = true, quest = true, skinning = true, gatherable = true,
-		intensity = 100, starColor = "ffd100", label = "name", labelOpacity = 100, textSize = 12, textColor = "ffffff", textStyle = "outline" },
-	-- Right under the switch, how the stars look; then what to highlight, the
-	-- kinds in two columns (quest objects and chests on the left, herbs and ore
-	-- on the right; the rows fill from the left) over the profession option a
-	-- little apart; then what shows above the object.
+		-- The highlights' look this profile uses (Looks.lua).
+		look = "Default" },
+	-- Right under the switch, the look the highlights draw with, with Edit;
+	-- then what to highlight, the kinds in two columns (quest objects and
+	-- chests on the left, herbs and ore on the right; the rows fill from the
+	-- left) over the profession option a little apart.
 	mainSettings = {
-		{ kind = "slider", key = "intensity", label = L["Intensity"], min = 10, max = 100, step = 10, format = L["%d %%"] },
-		{ kind = "color", key = "starColor", label = L["Sparkle Color"] },
+		{ kind = "custom", build = function(page, indent)
+			page.highlightLook, page.highlightLookEdit = ns.Highlights.LookWindow.menu:AddRow(page, indent, L["Highlight Look"],
+				L["How the highlights look: the sparkles, and the icon and the name above the object."], function()
+					return Storage:Get("Highlights", "enabled") == true
+				end)
+		end },
 		{ kind = "heading", label = L["What to Highlight"], gap = 16 },
 		{ kind = "checkboxes", level = 2, columns = 2, items = {
 			{ kind = "checkbox", key = "quest", label = L["Quest Objects"] },
@@ -62,18 +59,6 @@ local Highlights = ns.Modules:Register({
 		{ kind = "checkbox", key = "gatherable", level = 2, label = L["Only What You Can Gather"], gap = 14,
 			tooltip = L["Herbs need Herbalism, ore needs Mining and corpses need Skinning. Turn it off to see them anyway."],
 			enabledWhen = eitherGathering },
-		-- Above the object: nothing, its icon, or its icon and name; the name's
-		-- size, colour and style only with the name.
-		{ kind = "choice", key = "label", label = L["Above the Object"], gap = 16,
-			tooltip = L["What shows above the sparkling object: its interaction icon, and its name under it."],
-			choices = { { "none", L["Nothing"] }, { "icon", L["Icon"] }, { "name", L["Icon and name"] } } },
-		{ kind = "slider", key = "labelOpacity", label = L["Opacity"], level = 2, min = 10, max = 100, step = 10, format = L["%d %%"],
-			enabledWhen = showsLabel },
-		{ kind = "slider", key = "textSize", label = L["Text Size"], level = 2, min = 8, max = 24, step = 1, enabledWhen = showsName },
-		{ kind = "color", key = "textColor", label = L["Text Color"], level = 2, enabledWhen = showsName },
-		{ kind = "choice", key = "textStyle", label = L["Text Style"], level = 2, enabledWhen = showsName,
-			choices = { { "shadow", L["Shadow"] }, { "outline", L["Outline"] }, { "thick", L["Thick outline"] },
-				{ "backdrop", L["Backdrop"] } } },
 	},
 })
 ns.Highlights.Module = Highlights
@@ -120,44 +105,29 @@ function Highlights.State(facts, unable)
 	return "ready"
 end
 
--- What the label over a sparkling object shows (Sparkles.Label), from the
--- settings; a value out of range or unknown, as a profile text may bring,
--- falls back to the default.
-Highlights.TEXT_SIZE = { min = 8, max = 24 }
-Highlights.TEXT_COLOR = "ffffff"
-Highlights.STAR_COLOR = "ffd100"
-local STYLES = { shadow = true, outline = true, thick = true, backdrop = true }
-
--- A percentage setting from 10 to 100 in steps of 10, as 0.1 to 1.
-local function share(value)
-	return Storage.OnStep(tonumber(value) or 100, 10, 100, 10) / 100
-end
-
--- How bright the stars are at most, 0.1 to 1.
+-- How bright the stars are at most, 0.1 to 1: the look's (Looks.lua).
 function Highlights:Intensity()
-	return share(self:Get("intensity"))
+	return ns.Highlights.Looks.Current().sparkles.intensity / 100
 end
 
--- The stars' intensity and colour (Sparkles.Show).
+-- The stars' intensity and colour (Sparkles.Show), the look's.
 function Highlights:Stars()
-	return { intensity = self:Intensity(), color = { ns.Text.RGB(self:Get("starColor"), Highlights.STAR_COLOR) } }
+	return { intensity = self:Intensity(), color = { ns.Text.RGB(ns.Highlights.Looks.Current().sparkles.color) } }
 end
 
+-- What the label over a sparkling object shows (Sparkles.Label): nothing,
+-- or the look with the object's name when the look shows it.
 function Highlights:Look()
-	local mode = self:Get("label")
-	if mode ~= "icon" and mode ~= "name" then
+	local look = ns.Highlights.Looks.Current()
+	local show = look.label.show
+	if show ~= "icon" and show ~= "name" then
 		return nil
 	end
-	local look = { icon = true, alpha = share(self:Get("labelOpacity")) }
-	if mode == "name" then
-		look.name, look.hasName = Compat.GetSoftInteractName()
-		local size = Highlights.TEXT_SIZE
-		look.size = Storage.OnStep(tonumber(self:Get("textSize")) or 12, size.min, size.max, 1)
-		look.color = { ns.Text.RGB(self:Get("textColor"), Highlights.TEXT_COLOR) }
-		local style = self:Get("textStyle")
-		look.style = STYLES[style] and style or "outline"
+	local shown = { look = look }
+	if show == "name" then
+		shown.name, shown.hasName = Compat.GetSoftInteractName()
 	end
-	return look
+	return shown
 end
 
 -- Whether a kind lights: its switch, and for herbs and ore the profession
@@ -373,6 +343,16 @@ function Highlights:OnEnable()
 		if module == self.name then
 			self:Evaluate()
 		end
+	end)
+	-- The look changes, or another profile uses another one: the stars and
+	-- the label follow at once.
+	self:On("LookChanged", function(_, kind)
+		if kind == "highlights" then
+			self:Evaluate()
+		end
+	end)
+	self:On("ProfileChanged", function()
+		self:Evaluate()
 	end)
 	self.active = true
 	self:Evaluate()

@@ -126,6 +126,22 @@ Migrations.account = {
 			end
 		end
 	end,
+	-- 7 (1.0): the highlights' sparkles and what shows above the object
+	-- become a highlights' look (Migrations.HighlightLookFrom).
+	function(db)
+		local names = {}
+		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			names[#names + 1] = name
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local profile = db.profiles[name]
+			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
+			if modules then
+				Migrations.HighlightLookFrom(db, name, modules)
+			end
+		end
+	end,
 }
 
 -- The loot rolls' settings of 0.7 in a profile or a text, as 1.0 keeps them,
@@ -193,6 +209,98 @@ function Migrations.RollLookFrom(db, profileName, modules)
 	end
 	if next(rolls) == nil then
 		modules.Rolls = nil
+	end
+end
+
+-- Whether two values hold the same, tables key by key.
+local function same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for key, value in pairs(a) do
+		if not same(value, b[key]) then
+			return false
+		end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- The highlights' settings of 0.7, the part and the key of a highlights'
+-- look each became, its range for a number, and their defaults then, which
+-- are a look's.
+local HIGHLIGHT_KEYS = {
+	intensity = { "sparkles", "intensity", 10, 100 },
+	starColor = { "sparkles", "color" },
+	label = { "label", "show" },
+	labelOpacity = { "label", "opacity", 10, 100 },
+	textSize = { "text", "size", 8, 24 },
+	textColor = { "text", "color" },
+}
+local HIGHLIGHT_DEFAULTS = {
+	sparkles = { intensity = 100, color = "ffd100" },
+	label = { show = "name", opacity = 100 },
+	text = { size = 12, color = "ffffff", style = "outline", plate = false },
+}
+
+-- The highlights' settings of a profile of 0.7 as a highlights' look the
+-- profile uses (its setting "look"): the sparkles' intensity and colour,
+-- what shows above the object and its opacity, the name's size, colour and
+-- style, the style "backdrop" as a shadow with a plate close around the
+-- text. A number out of its range is brought into it; another value a look
+-- cannot hold the look leaves for its default. A profile with every value
+-- at its default needs none; profiles with the same values share one look,
+-- named after the first of them by name (the profile Default's "Default
+-- Profile", since Default is the store's own).
+function Migrations.HighlightLookFrom(db, profileName, modules)
+	local highlights = type(modules.Highlights) == "table" and modules.Highlights or nil
+	if not highlights then
+		return
+	end
+	local look = {}
+	local function put(path, key, value)
+		if value == nil or value == HIGHLIGHT_DEFAULTS[path][key] then
+			return
+		end
+		look[path] = look[path] or {}
+		look[path][key] = value
+	end
+	for old, place in pairs(HIGHLIGHT_KEYS) do
+		local value = highlights[old]
+		highlights[old] = nil
+		if place[3] and type(value) == "number" then
+			value = math.max(place[3], math.min(place[4], math.floor(value + 0.5)))
+		end
+		put(place[1], place[2], value)
+	end
+	local style = highlights.textStyle
+	highlights.textStyle = nil
+	if style == "backdrop" then
+		put("text", "style", "shadow")
+		put("text", "plate", true)
+	else
+		put("text", "style", style)
+	end
+	if next(look) then
+		local looks = ensureTable(ensureTable(db, "sections"), "highlightLooks")
+		local found
+		for name, kept in pairs(looks) do
+			if same(kept, look) then
+				found = name
+			end
+		end
+		if not found then
+			found = profileName == "Default" and "Default Profile" or profileName
+			looks[found] = look
+		end
+		highlights.look = found
+	end
+	if next(highlights) == nil then
+		modules.Highlights = nil
 	end
 end
 

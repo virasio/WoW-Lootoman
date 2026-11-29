@@ -156,6 +156,39 @@ function Menu:Generator(how)
 	end
 end
 
+-- A row of the options page: the look the profile uses, with the menu, and
+-- Edit beside it, which opens that look's window; greyed while enabledWhen()
+-- says no. Returns the dropdown and the button.
+function Menu:AddRow(page, indent, label, tooltip, enabledWhen)
+	local row = page:NewRow()
+	local dropdown = page:NewDropdown(row)
+	dropdown:SetupMenu(self:Build())
+	page:AddRow(label, dropdown, { indent = indent, height = 30, tooltip = tooltip })
+	local edit = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+	edit:SetSize(90, 22)
+	edit:SetPoint("LEFT", dropdown, "RIGHT", 8, 0)
+	edit:SetText(L["Edit"])
+	edit:SetScript("OnClick", function()
+		self:Edit(nil)
+	end)
+	edit:SetScript("OnEnter", function(owner)
+		GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+		GameTooltip_SetTitle(GameTooltip, L["Edit"])
+		GameTooltip_AddNormalLine(GameTooltip, L["Opens the window of the look this profile uses here."])
+		GameTooltip:Show()
+	end)
+	edit:SetScript("OnLeave", function()
+		GameTooltip:Hide()
+	end)
+	page:OnRefresh(function()
+		dropdown:GenerateMenu()
+		local enabled = enabledWhen == nil or enabledWhen()
+		dropdown:SetEnabled(enabled)
+		edit:SetEnabled(enabled)
+	end)
+	return dropdown, edit
+end
+
 -- The options page's menu: the radios choose the look the profile uses.
 function Menu:Build()
 	return self:Generator({

@@ -37,6 +37,55 @@ local Bus, Compat, L = ns.Bus, ns.Compat, ns.L
 local LookWindow = {}
 ns.LookWindow = LookWindow
 
+-- A tab of a look's parts, each under its heading, in a scroll frame: the
+-- controls of every part (LookControls), each added to controls with its
+-- part's path, after its heading's.
+--   parts = { { path, heading }, … }
+--   how = { specs = { path = spec }, options = { path = options },
+--           get(path, key), set(path, key, value), part(path) → the part as
+--           drawn, enabled(path, setting) → false greys it (optional),
+--           updating() }
+function LookWindow.PartsTab(panel, parts, how, controls)
+	local LookControls = ns.LookControls
+	local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 0, 0)
+	scroll:SetPoint("BOTTOMRIGHT", -26, 0)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(LookWindow.PANEL_WIDTH - 40, 10)
+	scroll:SetScrollChild(content)
+	local y = -4
+	for _, entry in ipairs(parts) do
+		local path, heading = entry[1], entry[2]
+		local header = LookControls.Create(content, { kind = "header", label = heading }, y, {})
+		controls[#controls + 1] = header
+		y = y - header.height
+		local settings = LookControls.Settings(how.specs[path], how.options and how.options[path])
+		local built
+		built, y = LookControls.Build(content, settings, y, {
+			get = function(setting)
+				return how.get(path, setting.key)
+			end,
+			set = function(setting, value)
+				how.set(path, setting.key, value)
+			end,
+			enabled = how.enabled and function(setting)
+				return how.enabled(path, setting)
+			end or nil,
+			updating = how.updating,
+			part = function()
+				return how.part(path)
+			end,
+		})
+		for _, control in ipairs(built) do
+			control.path = path
+			controls[#controls + 1] = control
+		end
+		y = y - 8
+	end
+	content:SetHeight(-y + 10)
+	return content
+end
+
 -- Its smallest size, and its parts' places.
 LookWindow.WIDTH = 900
 LookWindow.HEIGHT = 640

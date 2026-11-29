@@ -11,7 +11,8 @@ local L, LookParts, Storage, Text = ns.L, ns.LookParts, ns.Storage, ns.Text
 --     active = function(part) end (false greys it: LookParts.Active) }
 -- options: labels = { key = text } in place of the kind's, skip = { key =
 -- true }, steps = { key = step }, formats = { key = format }, choiceNames =
--- { key = { value = text } } for a part of an element's own.
+-- { key = { value = text } } for a part of an element's own, sub = { key =
+-- false } for a control that stands on its own where the kind indents it.
 --
 -- LookControls.Create(parent, setting, y, access) makes one control at y
 -- from the top of parent: a header, a checkbox with its label, a colour
@@ -93,10 +94,14 @@ function LookControls.Settings(spec, options)
 	for _, key in ipairs(spec.order) do
 		if not (options.skip and options.skip[key]) then
 			local field = spec.fields[key]
+			local sub = SUB[key] == true
+			if options.sub and options.sub[key] ~= nil then
+				sub = options.sub[key]
+			end
 			local setting = {
 				key = key,
 				label = labels[key] or (LABELS[spec.kind] or {})[key],
-				sub = SUB[key] == true,
+				sub = sub,
 				active = function(part)
 					return LookParts.Active(spec, part, key)
 				end,

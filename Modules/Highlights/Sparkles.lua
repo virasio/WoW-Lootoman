@@ -24,13 +24,13 @@ local Compat = ns.Compat
 -- the brightness fades to it.
 --
 -- Above the stars, at the plate's centre, a label may show the object's
--- icon (the cursor the game would show over it) and its name under it, as
+-- icon (the cursor the game would show over it) and its name beside it, as
 -- Lueur does: our own, as the game's icon stays off over a sparkling object
 -- (GameSettings) and the plate's own frame, which holds the game's name, is
 -- invisible. The label is a child of the effect, so it shows and goes with
--- the stars, but its alpha is its own (the player's opacity for it), not the
+-- the stars, but its alpha is its own (the look's opacity for it), not the
 -- stars' intensity or state. The name may be a secret value: it goes only to
--- SetText, and the backdrop is anchored to the text's edges, not sized from
+-- SetText, and the plates are anchored to the text's edges, not sized from
 -- its width.
 --
 -- On an object's plate, what other addons hang there is not looked at: a
@@ -50,15 +50,6 @@ Sparkles.HOLD = 0.15
 Sparkles.FADE = 0.25
 -- The label's icon, about the size of the game's own.
 Sparkles.ICON = 24
--- The name's styles: the font's flags, whether it keeps the game's shadow,
--- and whether a dark strip goes behind it.
-Sparkles.STYLES = {
-	shadow = { flags = "", shadow = true },
-	outline = { flags = "OUTLINE" },
-	thick = { flags = "THICKOUTLINE" },
-	backdrop = { flags = "", shadow = true, backdrop = true },
-}
-Sparkles.BACKDROP = { 0, 0, 0, 0.6 }
 
 local effect
 -- The frames hidden under the sparkles, each with the alpha to give back,
@@ -161,26 +152,88 @@ local function animate(frame, elapsed)
 	end
 end
 
--- The label over the stars, at the plate's centre: the backdrop, the name in
--- the game's normal font, and the icon over it.
-local function createLabel(frame)
+-- The label over the stars, at the plate's centre: the plate under the icon
+-- and the name together, a frame laid around both by anchors (the name may
+-- be a secret value, so nothing is measured); over it, the name in the
+-- game's normal font and the icon, on a frame of their own, so the plate
+-- never covers them.
+function Sparkles.CreateLabel(frame)
 	local label = CreateFrame("Frame", nil, frame)
 	label:SetSize(1, 1)
 	label:SetPoint("CENTER", frame, "CENTER", 0, -Sparkles.OFFSET)
 	label:SetIgnoreParentAlpha(true)
-	label.backdrop = label:CreateTexture(nil, "BACKGROUND")
-	local backdrop = Sparkles.BACKDROP
-	label.backdrop:SetColorTexture(backdrop[1], backdrop[2], backdrop[3], backdrop[4])
-	label.name = label:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	label.name:SetPoint("CENTER", label, "CENTER", 0, 0)
-	label.backdrop:SetPoint("TOPLEFT", label.name, "TOPLEFT", -4, 2)
-	label.backdrop:SetPoint("BOTTOMRIGHT", label.name, "BOTTOMRIGHT", 4, -2)
-	label.icon = label:CreateTexture(nil, "OVERLAY")
+	label.plate = CreateFrame("Frame", nil, label)
+	label.plate:SetFrameLevel(label:GetFrameLevel() + 1)
+	local front = CreateFrame("Frame", nil, label)
+	front:SetAllPoints(label)
+	front:SetFrameLevel(label:GetFrameLevel() + 2)
+	label.front = front
+	label.name = front:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	label.icon = front:CreateTexture(nil, "OVERLAY")
 	label.icon:SetSize(Sparkles.ICON, Sparkles.ICON)
-	-- The game's font for the client's alphabet; the size and flags are ours.
-	label.font = label.name:GetFont()
 	label:Hide()
 	frame.label = label
+	return label
+end
+
+-- How a label is laid out in a highlights' look (Looks.lua, as it is drawn):
+-- the icon's size and its height above the stars; the name under the icon
+-- (or above it, at the label's centre), or beside it (the icon at the
+-- centre), its gap away; the name's text, with a plate close around it when
+-- it asks; the plate under both. hasIcon, hasName: what shows.
+function Sparkles.Layout(label, look, hasIcon, hasName)
+	local LookDraw = ns.LookDraw
+	label:ClearAllPoints()
+	label:SetPoint("CENTER", label:GetParent(), "CENTER", 0, -Sparkles.OFFSET + look.icon.height)
+	label.icon:SetSize(look.icon.size, look.icon.size)
+	label.icon:ClearAllPoints()
+	label.name:ClearAllPoints()
+	LookDraw.Text(label.name, look.text, nil, { platePad = { 4, 2 } })
+	local place, gap = look.name.place, look.name.gap
+	local plate = label.plate
+	plate:ClearAllPoints()
+	if hasName and hasIcon then
+		if place == "below" or place == "above" then
+			label.name:SetPoint("CENTER", label, "CENTER", 0, 0)
+			if place == "below" then
+				label.icon:SetPoint("BOTTOM", label.name, "TOP", 0, gap)
+				plate:SetPoint("TOP", label.icon, "TOP", 0, 4)
+				plate:SetPoint("BOTTOM", label.name, "BOTTOM", 0, -4)
+			else
+				label.icon:SetPoint("TOP", label.name, "BOTTOM", 0, -gap)
+				plate:SetPoint("TOP", label.name, "TOP", 0, 4)
+				plate:SetPoint("BOTTOM", label.icon, "BOTTOM", 0, -4)
+			end
+			plate:SetPoint("LEFT", label.name, "LEFT", -6, 0)
+			plate:SetPoint("RIGHT", label.name, "RIGHT", 6, 0)
+		else
+			label.icon:SetPoint("CENTER", label, "CENTER", 0, 0)
+			if place == "left" then
+				label.name:SetPoint("RIGHT", label.icon, "LEFT", -gap, 0)
+				plate:SetPoint("LEFT", label.name, "LEFT", -6, 0)
+				plate:SetPoint("RIGHT", label.icon, "RIGHT", 4, 0)
+			else
+				label.name:SetPoint("LEFT", label.icon, "RIGHT", gap, 0)
+				plate:SetPoint("LEFT", label.icon, "LEFT", -4, 0)
+				plate:SetPoint("RIGHT", label.name, "RIGHT", 6, 0)
+			end
+			plate:SetPoint("TOP", label.icon, "TOP", 0, 4)
+			plate:SetPoint("BOTTOM", label.icon, "BOTTOM", 0, -4)
+		end
+	elseif hasName then
+		label.name:SetPoint("CENTER", label, "CENTER", 0, 0)
+		plate:SetPoint("TOPLEFT", label.name, "TOPLEFT", -6, 4)
+		plate:SetPoint("BOTTOMRIGHT", label.name, "BOTTOMRIGHT", 6, -4)
+	else
+		label.icon:SetPoint("CENTER", label, "CENTER", 0, 0)
+		plate:SetPoint("TOPLEFT", label.icon, "TOPLEFT", -4, 4)
+		plate:SetPoint("BOTTOMRIGHT", label.icon, "BOTTOMRIGHT", 4, -4)
+	end
+	LookDraw.Box(plate, look.plate, { onHolder = true })
+	plate:SetShown(look.plate.fill ~= "none" or look.plate.border ~= "none")
+	LookDraw.TextShown(label.name, hasName)
+	label.icon:SetShown(hasIcon)
+	label:SetAlpha(look.label.opacity / 100)
 end
 
 -- The effect frame, made once, out of combat (the module's start).
@@ -202,45 +255,27 @@ function Sparkles.Create()
 		effect.stars[index] = star
 	end
 	effect.state, effect.level, effect.pendingFor = "ready", 0, 0
-	createLabel(effect)
+	Sparkles.CreateLabel(effect)
 	effect:SetScript("OnUpdate", animate)
 	return effect
 end
 
--- What the label shows. look: nil for nothing, else { icon, alpha, name,
--- hasName, size, color = { r, g, b }, style }: the icon when look.icon and
--- the target has a cursor; the name when look.hasName, in its size, colour
--- and style, with the icon over it; the icon alone at the centre; both at
--- look.alpha.
-function Sparkles.Label(look)
+-- What the label shows. shown: nil for nothing, else { look = a highlights'
+-- look as it is drawn, name, hasName }: the icon when the target has a
+-- cursor; the name, when the look asks for it and the target has one; laid
+-- out as the look says (Sparkles.Layout).
+function Sparkles.Label(shown)
 	local label = Sparkles.Create().label
-	if not look then
+	if not shown then
 		label:Hide()
 		return
 	end
-	local hasIcon = look.icon == true and Compat.SetSoftInteractCursor(label.icon)
-	local hasName = look.hasName == true
-	label.icon:SetShown(hasIcon)
-	label.name:SetShown(hasName)
-	label.icon:ClearAllPoints()
+	local hasIcon = Compat.SetSoftInteractCursor(label.icon) == true
+	local hasName = shown.hasName == true
 	if hasName then
-		local style = Sparkles.STYLES[look.style] or Sparkles.STYLES.outline
-		label.name:SetFont(label.font, look.size, style.flags)
-		if style.shadow then
-			label.name:SetShadowOffset(1, -1)
-			label.name:SetShadowColor(0, 0, 0, 1)
-		else
-			label.name:SetShadowOffset(0, 0)
-		end
-		label.name:SetTextColor(look.color[1], look.color[2], look.color[3])
-		label.name:SetText(look.name)
-		label.backdrop:SetShown(style.backdrop == true)
-		label.icon:SetPoint("BOTTOM", label.name, "TOP", 0, 4)
-	else
-		label.backdrop:Hide()
-		label.icon:SetPoint("CENTER", label, "CENTER", 0, 0)
+		label.name:SetText(shown.name)
 	end
-	label:SetAlpha(look.alpha or 1)
+	Sparkles.Layout(label, shown.look, hasIcon, hasName)
 	label:SetShown(hasIcon or hasName)
 end
 

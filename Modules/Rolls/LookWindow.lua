@@ -1,5 +1,5 @@
 local _, ns = ...
-local L, LookControls, LookDraw = ns.L, ns.LookControls, ns.LookDraw
+local L, LookDraw = ns.L, ns.LookDraw
 
 -- The roll look window: a look window (Modules/Shared/LookWindow.lua) for
 -- the loot rolls' looks (Looks.lua), opened for the Loot Rolls window's look
@@ -80,42 +80,23 @@ local function partOf(path)
 	return look[path]
 end
 
+local PARTS = {
+	specs = RollLooks.SPECS,
+	options = OPTIONS,
+	get = function(path, key)
+		return RollLooks.Value(edited(), path, key)
+	end,
+	set = function(path, key, value)
+		RollLooks.Set(edited(), path, key, value)
+	end,
+	updating = function()
+		return updating
+	end,
+	part = partOf,
+}
+
 local function buildTab(panel, tab)
-	local scroll = CreateFrame("ScrollFrame", nil, panel, "ScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 0, 0)
-	scroll:SetPoint("BOTTOMRIGHT", -26, 0)
-	local content = CreateFrame("Frame", nil, scroll)
-	content:SetSize(ns.LookWindow.PANEL_WIDTH - 40, 10)
-	scroll:SetScrollChild(content)
-	local y = -4
-	for _, entry in ipairs(tab.parts) do
-		local path, heading = entry[1], entry[2]
-		local header = LookControls.Create(content, { kind = "header", label = heading }, y, {})
-		controls[#controls + 1] = header
-		y = y - header.height
-		local settings = LookControls.Settings(RollLooks.SPECS[path], OPTIONS[path])
-		local built
-		built, y = LookControls.Build(content, settings, y, {
-			get = function(setting)
-				return RollLooks.Value(edited(), path, setting.key)
-			end,
-			set = function(setting, value)
-				RollLooks.Set(edited(), path, setting.key, value)
-			end,
-			updating = function()
-				return updating
-			end,
-			part = function()
-				return partOf(path)
-			end,
-		})
-		for _, control in ipairs(built) do
-			control.path = path
-			controls[#controls + 1] = control
-		end
-		y = y - 8
-	end
-	content:SetHeight(-y + 10)
+	ns.LookWindow.PartsTab(panel, tab.parts, PARTS, controls)
 end
 
 -- The samples: a Loot Rolls window with two made-up rows, and a look-alike of
@@ -256,31 +237,5 @@ end
 -- window's look or the panel's.
 function RollLookWindow.AddRow(page, indent, key, label, tooltip, enabledWhen)
 	local menu = key == "panelLook" and RollLookWindow.panelMenu or RollLookWindow.windowMenu
-	local row = page:NewRow()
-	local dropdown = page:NewDropdown(row)
-	dropdown:SetupMenu(menu:Build())
-	page:AddRow(label, dropdown, { indent = indent, height = 30, tooltip = tooltip })
-	local edit = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-	edit:SetSize(90, 22)
-	edit:SetPoint("LEFT", dropdown, "RIGHT", 8, 0)
-	edit:SetText(L["Edit"])
-	edit:SetScript("OnClick", function()
-		RollLookWindow.Open(nil, key)
-	end)
-	edit:SetScript("OnEnter", function(owner)
-		GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-		GameTooltip_SetTitle(GameTooltip, L["Edit"])
-		GameTooltip_AddNormalLine(GameTooltip, L["Opens the window of the look this profile uses here."])
-		GameTooltip:Show()
-	end)
-	edit:SetScript("OnLeave", function()
-		GameTooltip:Hide()
-	end)
-	page:OnRefresh(function()
-		dropdown:GenerateMenu()
-		local enabled = enabledWhen == nil or enabledWhen()
-		dropdown:SetEnabled(enabled)
-		edit:SetEnabled(enabled)
-	end)
-	return dropdown, edit
+	return menu:AddRow(page, indent, label, tooltip, enabledWhen)
 end
