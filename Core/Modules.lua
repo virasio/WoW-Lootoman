@@ -17,6 +17,9 @@ local Bus, Compat, Storage = ns.Bus, ns.Compat, ns.Storage
 --       mainSettings = { { kind = "checkbox", key = …, label = …, tooltip = … } },  -- under the switch
 --       requires = "Rolls",                         -- works only while that module is on too,
 --                                                   -- and stands in its block on the options page
+--       wanted = function() return … end,           -- instead of its switch (switchLabel = false):
+--       wantedBy = { "history", … },                -- on while it says so, asked again when one of
+--                                                   -- these settings changes
 --       settings = function() return { { kind = "slider", key = "rows", min = 1, max = 20, step = 1, … } } end,
 --                                                   -- what profile texts may hold (Validate)
 --       OnEnable = function(self) self:OnEvent("CHAT_MSG_LOOT", ...) end,
@@ -159,9 +162,17 @@ local MAX_PASSES = 10
 
 local ready, applying, again = false, false, false
 
--- Whether a module should be on: its switch, and that of the module it requires.
+-- Whether a module should be on: its switch, or what it says itself (a
+-- module without a switch), and whether the module it requires should be.
 function Modules:Wanted(module)
-	return Storage:Get(module.name, "enabled") == true and (module.requires == nil or Storage:Get(module.requires, "enabled") == true)
+	local own
+	if module.wanted then
+		own = module.wanted() == true
+	else
+		own = Storage:Get(module.name, "enabled") == true
+	end
+	local required = module.requires and Modules.byName[module.requires]
+	return own and (module.requires == nil or (required ~= nil and Modules:Wanted(required)))
 end
 
 local function reconcile()
@@ -217,7 +228,15 @@ Bus:On("ProfileChanged", Modules, function()
 end)
 
 Bus:On("SettingChanged", Modules, function(_, name, key)
-	if key == "enabled" and Modules.byName[name] then
+	local module = Modules.byName[name]
+	if not module then
+		return
+	end
+	local asks = key == "enabled"
+	for _, wantedKey in ipairs(module.wantedBy or {}) do
+		asks = asks or key == wantedKey
+	end
+	if asks then
 		Modules:Apply()
 	end
 end)

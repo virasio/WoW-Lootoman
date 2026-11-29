@@ -108,7 +108,44 @@ Migrations.account = {
 			end
 		end
 	end,
+	-- 6 (1.0): the loot rolls lose their switch, Track Loot Rolls
+	-- (Migrations.RollsFrom).
+	function(db)
+		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
+			if modules then
+				Migrations.RollsFrom(modules)
+			end
+		end
+	end,
 }
+
+-- The loot rolls' settings of 0.7 in a profile or a text, as 1.0 keeps them,
+-- in place: Track Loot Rolls is gone, so a profile that had it off has every
+-- part off (the history, the panels, the window, moving the game's frames;
+-- the detection is off by default); Hide the Game's Roll Frames, with the
+-- window on, becomes rolling in the Loot Rolls window. modules: a profile's
+-- modules table.
+function Migrations.RollsFrom(modules)
+	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
+	if not rolls then
+		return
+	end
+	if rolls.enabled == false then
+		rolls.history, rolls.panels, rolls.liveWindow = false, false, false
+		rolls.ninja, rolls.hideGameFrames = nil, nil
+		modules.RollFrames = type(modules.RollFrames) == "table" and modules.RollFrames or {}
+		modules.RollFrames.enabled = false
+	end
+	rolls.enabled = nil
+	if rolls.hideGameFrames == true and rolls.liveWindow ~= false then
+		rolls.rollIn = "window"
+	end
+	rolls.hideGameFrames = nil
+	if next(rolls) == nil then
+		modules.Rolls = nil
+	end
+end
 
 -- A text's keys of 0.5.9 to 0.7 and the look part's.
 local TEXT_KEYS = { fontSize = "size", background = "plate", color = "plateColor", opacity = "plateOpacity" }

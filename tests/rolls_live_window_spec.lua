@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local UI = require("tests.mocks.UI")
 
 -- The live window, Loot Rolls, where the game has no loot history window of
@@ -253,7 +254,7 @@ describe("the live window", function()
 	it("closes as the loot rolls turn off", function()
 		Test.StartRoll(7, { name = "Mail Helm", link = HELM, quality = 2 })
 		choose(7, 0)
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		assert.is_false(LiveWindow.Frame():IsShown())
 	end)
 end)
@@ -275,16 +276,18 @@ describe("the live window's options", function()
 		return found
 	end
 
-	it("are on the options page, under the loot rolls' switch: the window, its background's opacity and its border under it", function()
+	it("are on the options page, under the loot rolls' heading: the window after your choice, its background's opacity and its border under it", function()
 		local found = page()
-		local window = found["Show the Loot Rolls Window"]
+		local window = found["Open the Loot Rolls Window After Your Choice"]
 		local opacity, border = found["Background Opacity"], found["Show the Border"]
-		assert.same({ window.index + 1, window.index + 2, "slider", 48, "checkbox", 48 },
+		assert.same({ window.index + 1, window.index + 2, "slider", 72, "checkbox", 72 },
 			{ opacity.index, border.index, opacity.item.kind, opacity.item.indent, border.item.kind, border.item.indent })
-		assert.equals(found["Hide the Game's Roll Frames"].index, border.index + 1)
-		-- Greyed while the window is off.
+		-- Greyed while the window does not open, with the game's frames.
 		ns.Storage:Set("Rolls", "liveWindow", false)
 		assert.same({ "GameFontDisable", false }, { opacity.item.region.label.fontObject, border.item.region.enabled })
+		-- Rolling in the window, it is always there.
+		ns.Storage:Set("Rolls", "rollIn", "window")
+		assert.is_true(border.item.region.enabled)
 	end)
 
 	it("give the window its look at once: the border, and the background's opacity", function()

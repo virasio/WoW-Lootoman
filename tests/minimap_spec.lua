@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local UI = require("tests.mocks.UI")
 
@@ -135,11 +136,12 @@ describe("minimap icon", function()
 			local popup = settings.popups[#settings.popups]
 			return popup.which, popup.data.text_arg1, popup.data.acceptText, popup.data.cancelText, popup.data
 		end
-		-- The detection off, the loot rolls on.
+		-- The detection off; then the history too, with every part of the loot rolls.
 		local which, first, accept, cancel = ask(4)
-		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters", "Options", "Cancel" }, { which, first, accept, cancel })
-		ns.Modules:SetEnabled("Rolls", false)
-		assert.equals("Track Loot Rolls", select(2, ask(4)))
+		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters (Beta)", "Options", "Cancel" }, { which, first, accept, cancel })
+		RollsHelper.Off(ns)
+		assert.equals("Detect Ninja Looters (Beta)", select(2, ask(4)))
+		assert.equals("Keep the Roll History", select(2, ask(5)))
 		ns.Modules:SetEnabled("Junk", false)
 		assert.equals("Enable Junk Management", select(2, ask(3)))
 		ns.Modules:SetEnabled("LootFeed", false)

@@ -251,6 +251,22 @@ describe("migrations", function()
 			plain.parts.background.fill })
 	end)
 
+	it("turns 0.7's loot rolls without their switch: off is every part off, hiding the game's frames is rolling in the window", function()
+		local db = Migrations.Run(Migrations.account, dofile("tests/fixtures/saved_0_7.lua")().LootomanDB)
+		local profiles = db.profiles
+		-- Raid had Track Loot Rolls off.
+		assert.same({ history = false, panels = false, liveWindow = false }, {
+			history = profiles.Raid.modules.Rolls.history, panels = profiles.Raid.modules.Rolls.panels,
+			liveWindow = profiles.Raid.modules.Rolls.liveWindow })
+		assert.same({ enabled = false }, profiles.Raid.modules.RollFrames)
+		assert.is_nil(profiles.Raid.modules.Rolls.enabled)
+		-- Solo hid the game's roll frames: it rolls in the window.
+		assert.equals("window", profiles.Solo.modules.Rolls.rollIn)
+		assert.is_nil(profiles.Solo.modules.Rolls.hideGameFrames)
+		-- Party keeps its detection, and the game's frames.
+		assert.same({ true, nil }, { profiles.Party.modules.Rolls.ninja, profiles.Party.modules.Rolls.rollIn })
+	end)
+
 	it("runs every missing step in order", function()
 		local ran = {}
 		local steps = {

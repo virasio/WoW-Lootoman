@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local Formats = require("tests.fixtures.globalstrings")
 
@@ -521,7 +522,7 @@ describe("loot feed module", function()
 	it("stops reading events and hides when turned off", function()
 		Test.SetMoney(150)
 		-- The loot rolls read the loot chat too.
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		ns.Modules:SetEnabled("LootFeed", false)
 		assert.is_false(Test.IsRegistered("CHAT_MSG_LOOT"))
 		-- Other modules may still listen to money; the feed does not.

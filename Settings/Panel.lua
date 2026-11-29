@@ -610,7 +610,8 @@ end
 
 -- A module's block on the main page: its switch (with switchNote, a text
 -- under it, or a function that gives it or nil as the page is built), or its
--- title for a module that has none (switchLabel = false); then what goes
+-- title for a module that has none (switchLabel = false; its heading, in the
+-- checkboxes' font, when it gives one); then what goes
 -- under it, indented: the module's main settings, which can be changed only
 -- while it is on. A main setting is a heading (label) over a group of them,
 -- a checkbox (with note), checkboxes in columns (items, columns), a choice
@@ -625,7 +626,10 @@ end
 local function addModule(page, module, indent, parent, parentWhen)
 	indent = indent or 0
 	local requires
-	if module.switchLabel == false then
+	if module.switchLabel == false and module.heading then
+		-- A heading in the checkboxes' font, over settings that each work alone.
+		page:AddHeading(module.heading, { indent = indent })
+	elseif module.switchLabel == false then
 		local title = page:Area():CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 		title:SetText(module.title)
 		page:Add("title", title, 20, { text = module.title, gap = 10, indent = indent })

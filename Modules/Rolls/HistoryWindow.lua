@@ -694,11 +694,15 @@ function HistoryWindow.Open(stand)
 	return true
 end
 
--- Opens the window while the loot rolls are on; else asks to turn them on.
+-- Opens the window while the history is kept (which keeps the loot rolls
+-- on); else asks to turn it on.
 function HistoryWindow.OpenOrAsk()
-	ns.TurnOn.WhenOn("Rolls", function()
+	local rolls = ns.Modules:Get("Rolls")
+	if ns.Storage:Get("Rolls", "history") and rolls and rolls:IsActive() then
 		HistoryWindow.Open()
-	end)
+	else
+		ns.TurnOn.Ask(L["Keep the Roll History"])
+	end
 end
 
 -- The history changed (a drop kept, the rules or an exception): the window

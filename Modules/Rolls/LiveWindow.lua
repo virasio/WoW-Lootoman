@@ -17,7 +17,7 @@ local Compat, L, Storage = ns.Compat, ns.L, ns.Storage
 -- Its options give its background's opacity, and its border or none
 -- (ApplyLook).
 --
--- With the game's roll frames kept away (Hide the Game's Roll Frames), the
+-- With the game's roll frames kept away (Roll In: The Loot Rolls Window), the
 -- window is where the player rolls: it opens as a roll starts, whatever its
 -- option says, and the rolls still waiting for the player's choice stand on
 -- top, newest first, each with our buttons and the roll's timer; under a thin

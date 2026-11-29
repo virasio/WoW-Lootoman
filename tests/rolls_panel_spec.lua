@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local UI = require("tests.mocks.UI")
 
 -- The loot rolls module and its panels beside the game's roll frames
@@ -145,7 +146,7 @@ describe("the loot rolls' panels", function()
 		open(7, frames[1])
 		Test.SetLootDrop({ encounterID = 1, listID = 2, link = HELM, rolls = { player("Brina", "MAGE", 0, 87) } })
 		assert.equals(1, #ns.Rolls.History.Open().drops)
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		assert.is_false(Rolls:IsActive())
 		assert.is_false(Test.IsRegistered("START_LOOT_ROLL"))
 		Test.SetLootDrop({ encounterID = 1, listID = 3, link = HELM, rolls = {} })
@@ -154,6 +155,21 @@ describe("the loot rolls' panels", function()
 		frames[2].rollID = 9
 		frames[2]:Show()
 		assert.is_false(Rolls.PanelOf(frames[2]).frame:IsShown())
+	end)
+
+	it("keeps no drop while the history is not kept, the panels still working", function()
+		Test.SetGroup(true)
+		ns.Rolls.Groups.Joined(1, "Party-1")
+		ns.Storage:Set("Rolls", "history", false)
+		assert.is_true(Rolls:IsActive())
+		open(7, frames[1])
+		Test.SetLootDrop({ encounterID = 1, listID = 2, link = HELM, rolls = { player("Brina", "MAGE", 0, 87) } })
+		assert.equals(0, #ns.Rolls.History.Open().drops)
+		assert.is_true(Rolls.PanelOf(frames[1]).frame:IsShown())
+		-- Kept again from the next drop on.
+		ns.Storage:Set("Rolls", "history", true)
+		Test.SetLootDrop({ encounterID = 1, listID = 3, link = HELM, rolls = {} })
+		assert.equals(1, #ns.Rolls.History.Open().drops)
 	end)
 
 	it("creates no frames and listens to nothing while turned off", function()

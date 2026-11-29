@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local UI = require("tests.mocks.UI")
 
 -- Moving the game's roll frames in Edit Mode (Modules/RollFrames/RollFrames.lua).
@@ -141,14 +142,18 @@ describe("moving the game's roll frames", function()
 		assert.same({ false, false, false }, { RollFrames.frame:IsShown(), card.frame:IsShown(), panel:IsShown() })
 	end)
 
-	it("works only while the loot rolls are tracked", function()
-		ns.Modules:SetEnabled("Rolls", false)
+	it("works only with the game's roll frames, not while the rolls are in the Loot Rolls window", function()
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		assert.same({ false, true }, { RollFrames:IsActive(), ns.Storage:Get("RollFrames", "enabled") })
 		lib.Fire("enter")
 		assert.is_nil(RollFrames.Cards()[1])
 		lib.Fire("exit")
-		ns.Modules:SetEnabled("Rolls", true)
+		ns.Storage:Set("Rolls", "rollIn", "game")
 		assert.is_true(RollFrames:IsActive())
+		-- One of the loot rolls' options: alone, it keeps them on.
+		RollsHelper.Off(ns)
+		ns.Modules:SetEnabled("RollFrames", true)
+		assert.same({ true, true }, { RollFrames:IsActive(), ns.Rolls.Module:IsActive() })
 	end)
 
 	it("shows no panels in Edit Mode while Show Who Rolled What is off, the selection over the look-alikes only", function()
@@ -219,27 +224,28 @@ describe("the Edit button beside the roll frames' checkbox", function()
 		page:Refresh()
 		assert.is_false(button:IsEnabled())
 		-- The note under the checkbox says where Edit Mode is; the checkbox
-		-- stands in the loot rolls' block, after the panels' option, greyed
-		-- while the game's frames are hidden and while the loot rolls are off.
-		local at, panels, ninja
+		-- stands in the loot rolls' block, first under Roll In, before the
+		-- panels' option, greyed while the rolls are in the Loot Rolls window.
+		local at, rollIn, panels
 		for index, item in ipairs(page.items) do
 			if item.text == "Move the Loot Roll Frames in Edit Mode" then
 				at = index
 			elseif item.text == "Show Who Rolled What" then
 				panels = index
-			elseif item.text == "Detect Ninja Looters" then
-				ninja = index
+			elseif item.text == "Roll In" then
+				rollIn = index
 			end
 		end
-		assert.same({ panels + 1, ninja - 1, 24 }, { at, at, page.items[at].indent })
+		assert.same({ rollIn + 1, panels - 1, 48 }, { at, at, page.items[at].indent })
 		assert.matches("Edit Mode", page.items[at].region.note:GetText())
 		ns.Modules:SetEnabled("RollFrames", true)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		page:Refresh()
 		assert.same({ false, false }, { check.enabled, button:IsEnabled() })
-		ns.Storage:Set("Rolls", "hideGameFrames", false)
-		ns.Modules:SetEnabled("Rolls", false)
+		ns.Storage:Set("Rolls", "rollIn", "game")
+		RollsHelper.Off(ns)
 		page:Refresh()
-		assert.same({ false, false }, { check.enabled, button:IsEnabled() })
+		-- Off with the rest: it can be turned on again, its button greyed.
+		assert.same({ true, false }, { check.enabled, button:IsEnabled() })
 	end)
 end)

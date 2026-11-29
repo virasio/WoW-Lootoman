@@ -436,11 +436,8 @@ ns.Locales.AddEnglish({
 
 	-- Modules/Rolls/Rolls.lua
 	"Loot rolls",
-	"Track Loot Rolls",
-	"Follows the loot rolls in your groups and keeps them in the roll history; everything under it works only while it is on.",
 	"Every roll in your group goes into the roll history.",
 	"Show Who Rolled What",
-	"Who chose what and rolled what, in class colours, as it happens. While the game's roll frames are hidden, the Loot Rolls window shows it instead.",
 	"A panel beside the game's roll frame: who chose what and what they rolled.",
 
 	-- Modules/Rolls/Panel.lua
@@ -473,7 +470,6 @@ ns.Locales.AddEnglish({
 	"up to level",
 	"Reset Class",
 	"Reset All",
-	"Detect Ninja Looters",
 	"Marks needs that look like ninja looting beside the game's roll frames and in the Loot Rolls window, with the reasons in their tooltips.",
 	"Edit Rules",
 	"Armor Types",
@@ -560,7 +556,6 @@ ns.Locales.AddEnglish({
 	"Opens Edit Mode with the loot roll frames picked.",
 	"Rolling…",
 	"All passed",
-	"Show the Loot Rolls Window",
 	"It opens once you have chosen; closing it clears its list.",
 	"Background Opacity",
 	"How much the window's background hides what is behind it; at 0 %, only its rows show.",
@@ -590,11 +585,8 @@ ns.Locales.AddEnglish({
 	"Left-click: to sell. Right-click: not junk.",
 	"Not everything was sold: %d left. Back at a merchant within a minute, they are in To Sell.",
 	"OK",
-	"You then roll in the Loot Rolls window.",
 	"This client shows its roll frames in a way Lootoman cannot hold back, so they stay.",
 	"Reload",
-	"Hide the Game's Roll Frames",
-	"The game's loot roll frames no longer show: each roll comes into the Loot Rolls window as it starts, at the top, with the buttons and a timer. Turning this off needs a reload.",
 	"The game's roll frames come back after a reload. Reload now?",
 	"Main spec: +%s (%s)",
 	"Main spec: %s (%s)",
@@ -629,4 +621,16 @@ ns.Locales.AddEnglish({
 	"Bar",
 	"Seconds",
 	"By Time Left",
+
+	-- Modules/Rolls/Rolls.lua (1.0)
+	"Roll In",
+	"Where you roll: the game's roll frames, with what Lootoman adds to them, or the Loot Rolls window with its own buttons, the game's frames hidden. Going back to the game's frames needs a reload.",
+	"The Game's Roll Frames",
+	"The Loot Rolls Window",
+	"Who chose what and rolled what, in class colours, as it happens.",
+	"Open the Loot Rolls Window After Your Choice",
+	"Keep the Roll History",
+	"Every roll in your group goes into the roll history: who chose what, who won and with which button.",
+	"Detect Ninja Looters (Beta)",
+	"Ninja Rules (Beta)",
 })

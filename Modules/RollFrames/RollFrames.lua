@@ -2,8 +2,8 @@ local _, ns = ...
 local Bus, Compat, L = ns.Bus, ns.Compat, ns.L
 
 -- Moving the game's roll frames in Edit Mode, a module of its own, on by
--- default, working while the loot rolls are tracked (Track Loot Rolls), in
--- whose block its checkbox stands: a frame of its own in Edit Mode, Loot Roll Frames,
+-- default, working while the rolls are in the game's frames (Roll In), in the
+-- loot rolls' block, where its checkbox stands: a frame of its own in Edit Mode, Loot Roll Frames,
 -- with a place per Edit Mode layout. While it has never been moved, the game
 -- places its roll frames as always. Once moved, after each of the game's
 -- layouts of them (GroupLootContainer_Update) the four frames stand on its
@@ -26,6 +26,11 @@ local RollFrames = ns.Modules:Register({
 	description = L["Lets you place the game's loot roll frames where you want in Edit Mode, a place for each Edit Mode layout. Until you move them, the game places them as always."],
 	switchNote = L["In Edit Mode (the game menu, Edit Mode), drag “Loot Roll Frames”."],
 	requires = "Rolls",
+	-- Only with the game's roll frames: in the Loot Rolls window there are
+	-- none to move.
+	wanted = function()
+		return ns.Storage:Get("RollFrames", "enabled") == true and ns.Storage:Get("Rolls", "rollIn") ~= "window"
+	end,
 	defaults = { enabled = true },
 	switchButton = {
 		label = L["Edit"],
