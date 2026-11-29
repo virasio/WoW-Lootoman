@@ -1265,13 +1265,13 @@ local function build()
 			LookWindow.Refresh()
 		end
 	end
-	Bus:On("FeedLookChanged", LookWindow, function(_, name)
-		if name == edited then
+	Bus:On("LookChanged", LookWindow, function(_, kind, name)
+		if kind == "feed" and name == edited then
 			refreshShown()
 		end
 	end)
-	Bus:On("FeedLookRenamed", LookWindow, function(_, old, new)
-		if old == edited then
+	Bus:On("LookRenamed", LookWindow, function(_, kind, old, new)
+		if kind == "feed" and old == edited then
 			edited = new
 			refreshShown()
 		end

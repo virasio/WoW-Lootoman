@@ -103,17 +103,6 @@ ns.Share.RegisterPart({
 		return "looks", data.look
 	end,
 })
-ns.Share.RegisterCollection({
-	name = "looks",
-	label = L["Loot feed looks"],
-	list = Looks.List,
-	get = Looks.Get,
-	taken = Looks.Taken,
-	freeName = Looks.FreeName,
-	put = Looks.Put,
-	display = Looks.DisplayName,
-	clean = Looks.Clean,
-})
 
 -- Texts of 0.1 to 0.4 (format 1) held the feed's settings in its own part,
 -- the layout it used in another, and row layouts: they become looks, as saved
@@ -427,16 +416,18 @@ function LootFeed:OnEnable()
 		self:Apply()
 		self:CheckAll()
 	end)
-	self:On("FeedLookRenamed", function()
-		ns.EditMode.Refresh(self.feed.frame)
+	self:On("LookRenamed", function(_, kind)
+		if kind == "feed" then
+			ns.EditMode.Refresh(self.feed.frame)
+		end
 	end)
 	self:On("ProfileChanged", function()
 		self:Apply()
 		self:CheckAll()
 	end)
 	-- The look's settings or design changed: in the designer, a reset, an import.
-	self:On("FeedLookChanged", function(_, name)
-		if name == Looks.Current() then
+	self:On("LookChanged", function(_, kind, name)
+		if kind == "feed" and name == Looks.Current() then
 			self:Apply()
 			self:CheckAll()
 		end

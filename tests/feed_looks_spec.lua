@@ -9,8 +9,9 @@ describe("loot feed looks", function()
 		Loader.Start(ns)
 		Looks, Storage = ns.Feed.Looks, ns.Storage
 		sent = {}
-		ns.Bus:On("FeedLookChanged", sent, function(_, name, key)
+		ns.Bus:On("LookChanged", sent, function(_, kind, name, key)
 			sent[#sent + 1] = name .. ":" .. tostring(key)
+			assert.equals("feed", kind)
 		end)
 	end)
 
