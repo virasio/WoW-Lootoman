@@ -690,4 +690,6 @@ ns.Locales.AddEnglish({
 	"The look of the panel beside the game's roll frame, and of the game's frame while it is moved: its box, its side, its texts.",
 	"Loot Rolls Window Look",
 	"The look of the Loot Rolls window: its background and border, its scale, its rows, its timer and its texts.",
+	"Use look “%s” for the Roll Panel",
+	"Use look “%s” for the Loot Rolls window",
 })

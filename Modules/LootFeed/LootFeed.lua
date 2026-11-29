@@ -77,32 +77,7 @@ end
 -- In profile texts (Share): the feed's position and the look it uses under
 -- its settings, and the player's looks.
 ns.EditMode.SharePosition(LootFeed.name, LootFeed.name)
-ns.Share.RegisterPart({
-	name = "look:LootFeed",
-	module = LootFeed.name,
-	owns = "look",
-	label = function(data)
-		return L["Use look “%s”"]:format(Looks.DisplayName(data.look or Looks.DEFAULT))
-	end,
-	get = function()
-		return { look = Looks.Current() }
-	end,
-	set = function(profile, data, renamed)
-		local name = renamed.looks and renamed.looks[data.look]
-		if name then
-			profile.modules = type(profile.modules) == "table" and profile.modules or {}
-			local values = type(profile.modules.LootFeed) == "table" and profile.modules.LootFeed or {}
-			values.look = name ~= Looks.DEFAULT and name or nil
-			profile.modules.LootFeed = next(values) and values or nil
-		end
-	end,
-	clean = function(data)
-		return type(data.look) == "string" and { look = data.look } or nil
-	end,
-	needs = function(data)
-		return "looks", data.look
-	end,
-})
+Looks.store:SharePart("look", L["Use look “%s”"])
 
 -- Texts of 0.1 to 0.4 (format 1) held the feed's settings in its own part,
 -- the layout it used in another, and row layouts: they become looks, as saved

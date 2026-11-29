@@ -181,6 +181,42 @@ local Rolls = ns.Modules:Register({
 local Model, Chat, Groups, History, Panel = ns.Rolls.Model, ns.Rolls.Chat, ns.Rolls.Groups, ns.Rolls.History, ns.Rolls.Panel
 ns.Rolls.Module = Rolls
 
+-- In profile texts (Share): the looks the Roll Panel and the Loot Rolls
+-- window use, under the loot rolls' settings, and the player's roll looks.
+ns.Rolls.Looks.store:SharePart("panelLook", L["Use look “%s” for the Roll Panel"])
+ns.Rolls.Looks.store:SharePart("windowLook", L["Use look “%s” for the Loot Rolls window"])
+
+-- Texts of 0.5 to 0.7 (format 2) held the loot rolls' switch and the Loot
+-- Rolls window's opacity and border in their settings: they read as 1.0
+-- keeps them, as saved data did (Migrations.RollsFrom, RollLookFrom), the
+-- window's look a roll look Default of the text.
+ns.Share.RegisterUpgrade(2, function(data)
+	local sections = type(data.sections) == "table" and data.sections or {}
+	local values = type(sections["module:Rolls"]) == "table" and sections["module:Rolls"] or nil
+	if not values then
+		return
+	end
+	local frames = type(sections["module:RollFrames"]) == "table" and sections["module:RollFrames"] or nil
+	local modules = { Rolls = values, RollFrames = frames }
+	ns.Migrations.RollsFrom(modules)
+	local made = {}
+	ns.Migrations.RollLookFrom(made, ns.LookStore.DEFAULT, modules)
+	values = modules.Rolls or {}
+	if values.windowLook then
+		sections["windowLook:Rolls"] = { look = values.windowLook }
+		values.windowLook = nil
+	end
+	sections["module:Rolls"] = values
+	-- The game's roll frames only where the text had their settings.
+	if frames then
+		sections["module:RollFrames"] = modules.RollFrames or {}
+	end
+	if made.sections and made.sections.rollLooks then
+		data.collections = type(data.collections) == "table" and data.collections or {}
+		data.collections.rollLooks = made.sections.rollLooks
+	end
+end)
+
 
 -- Whether the module works now: on, or starting (the registry calls it
 -- active only once OnEnable is over).

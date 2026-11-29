@@ -125,14 +125,15 @@ describe("share and import dialogs", function()
 		it("lists each module's settings with its parts under them, then the looks, with only the profile's own ticked", function()
 			assert.same({
 				"Fast autoloot options [x]", "Junk options [x]", "  Junk List [x]", "Loot feed options [x]", "  Position [x]", "  Use look “Default” [x]",
-				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "# Loot feed looks", "  Default [x]", "  Raid [ ]",
-				"# Roll looks", "  Default [ ]",
+				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "  Use look “Default” for the Roll Panel [x]",
+				"  Use look “Default” for the Loot Rolls window [x]", "# Loot feed looks", "  Default [x]", "  Raid [ ]", "# Roll looks", "  Default [x]",
 			}, shown(frame))
 		end)
 
 		it("shows the text of the ticked lines, selected", function()
-			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "look:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls" }, read().names)
-			assert.same({ "Default" }, read().collections.looks.names)
+			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "look:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls",
+				"panelLook:Rolls", "windowLook:Rolls" }, read().names)
+			assert.same({ { "Default" }, { "Default" } }, { read().collections.looks.names, read().collections.rollLooks.names })
 			assert.is_false(read().sections["module:AutoLoot"].confirmBind)
 			tick(frame, "Raid", true)
 			assert.same({ "Default", "Raid" }, read().collections.looks.names)
@@ -141,13 +142,16 @@ describe("share and import dialogs", function()
 		it("leaves the parts under the loot feed's settings out without them, and Use look without its look", function()
 			tick(frame, "Default", false)
 			assert.same({ "Fast autoloot options [x]", "Junk options [x]", "  Junk List [x]", "Loot feed options [x]", "  Position [x]", "  Use look “Default” (off)",
-				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "# Loot feed looks", "  Default [ ]", "  Raid [ ]",
-				"# Roll looks", "  Default [ ]" }, shown(frame))
-			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls" }, read().names)
+				"Loot roll frames options [x]", "  Position [x]", "Loot rolls options [x]", "  Use look “Default” for the Roll Panel [x]",
+				"  Use look “Default” for the Loot Rolls window [x]", "# Loot feed looks", "  Default [ ]", "  Raid [ ]", "# Roll looks", "  Default [x]" },
+				shown(frame))
+			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls",
+				"panelLook:Rolls", "windowLook:Rolls" }, read().names)
 			tick(frame, "Default", true)
 			tick(frame, "Loot feed options", false)
 			assert.same({ "Loot feed options [ ]", "  Position (off)", "  Use look “Default” (off)" }, { unpack(shown(frame), 4, 6) })
-			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:RollFrames", "positions:RollFrames", "module:Rolls" }, read().names)
+			assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:RollFrames", "positions:RollFrames", "module:Rolls", "panelLook:Rolls",
+				"windowLook:Rolls" }, read().names)
 			tick(frame, "Loot feed options", true)
 			assert.same({ "  Position [x]", "  Use look “Default” [x]" }, { unpack(shown(frame), 5, 6) })
 		end)

@@ -63,6 +63,34 @@ local Highlights = ns.Modules:Register({
 })
 ns.Highlights.Module = Highlights
 
+-- In profile texts (Share): the look the highlights use, under their
+-- settings, and the player's highlights' looks.
+ns.Highlights.Looks.store:SharePart("look", L["Use look “%s”"])
+
+-- Texts of 0.5 to 0.7 (format 2) held the sparkles and what shows above the
+-- object in the highlights' settings: they read as a look, as saved data did
+-- (Migrations.HighlightLookFrom), a highlights' look Default of the text.
+ns.Share.RegisterUpgrade(2, function(data)
+	local sections = type(data.sections) == "table" and data.sections or {}
+	local values = type(sections["module:Highlights"]) == "table" and sections["module:Highlights"] or nil
+	if not values then
+		return
+	end
+	local modules = { Highlights = values }
+	local made = {}
+	ns.Migrations.HighlightLookFrom(made, ns.LookStore.DEFAULT, modules)
+	values = modules.Highlights or {}
+	if values.look then
+		sections["look:Highlights"] = { look = values.look }
+		values.look = nil
+	end
+	sections["module:Highlights"] = values
+	if made.sections and made.sections.highlightLooks then
+		data.collections = type(data.collections) == "table" and data.collections or {}
+		data.collections.highlightLooks = made.sections.highlightLooks
+	end
+end)
+
 -- The re-reading while something sparkles or soft targeting is paused.
 Highlights.TICK = 0.2
 -- How long the ticks may reuse a target's quest facts.

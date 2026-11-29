@@ -683,4 +683,6 @@ ns.Locales.AddTranslation("ruRU", {
 	["The look of the panel beside the game's roll frame, and of the game's frame while it is moved: its box, its side, its texts."] = "Вид таблички у окна ролла игры и самого окна игры, пока оно передвинуто: подложка, сторона, тексты.",
 	["Loot Rolls Window Look"] = "Вид окна «Розыгрыши добычи»",
 	["The look of the Loot Rolls window: its background and border, its scale, its rows, its timer and its texts."] = "Вид окна «Розыгрыши добычи»: фон и рамка, масштаб, строки, таймер и тексты.",
+	["Use look “%s” for the Roll Panel"] = "Использовать вид «%s» для таблички розыгрыша",
+	["Use look “%s” for the Loot Rolls window"] = "Использовать вид «%s» для окна «Розыгрыши добычи»",
 })

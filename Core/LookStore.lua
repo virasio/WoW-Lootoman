@@ -6,7 +6,9 @@ local Bus, L, Storage, Text = ns.Bus, ns.L, ns.Storage, ns.Text
 -- profile can use any of them, and each profile names the looks it uses in
 -- its settings. There is always a look Default, shown in the client's
 -- language: it cannot be renamed or deleted, and a profile whose look is gone
--- uses it. A store also makes its kind's looks shareable in profile texts.
+-- uses it. A store also makes its kind's looks shareable in profile texts,
+-- and with store:SharePart(key, label) the look a setting names, a part under
+-- its module.
 --
 --   local store = ns.LookStore.Register({
 --       kind = "rolls",                 -- in LookChanged and LookRenamed
@@ -287,6 +289,7 @@ function LookStore.Register(options)
 		end,
 		reset = options.reset,
 		clean = options.clean,
+		collection = options.collection and options.collection.name or nil,
 	}, Store)
 	stores[options.kind] = store
 	if options.collection and ns.Share then
@@ -317,6 +320,41 @@ function LookStore.Register(options)
 		})
 	end
 	return store
+end
+
+-- In profile texts (Share): the look the setting key names, a part under the
+-- module ("<key>:<module>", { look = <name> }), labelled with label and the
+-- look's shown name ("%s"). It needs its look in the text, and on import uses
+-- the player's name of it (imported, kept or the one it replaced); without
+-- it the profile's look stays.
+function Store:SharePart(key, label)
+	local store, collection = self, self.collection
+	ns.Share.RegisterPart({
+		name = key .. ":" .. self.module,
+		module = self.module,
+		owns = key,
+		label = function(data)
+			return label:format(store:DisplayName(type(data.look) == "string" and data.look or LookStore.DEFAULT))
+		end,
+		get = function()
+			return { look = store:Current(key) }
+		end,
+		set = function(profile, data, renamed)
+			local name = renamed[collection] and renamed[collection][data.look]
+			if name then
+				profile.modules = type(profile.modules) == "table" and profile.modules or {}
+				local values = type(profile.modules[store.module]) == "table" and profile.modules[store.module] or {}
+				values[key] = name ~= LookStore.DEFAULT and name or nil
+				profile.modules[store.module] = next(values) and values or nil
+			end
+		end,
+		clean = function(data)
+			return type(data.look) == "string" and { look = data.look } or nil
+		end,
+		needs = function(data)
+			return collection, data.look
+		end,
+	})
 end
 
 -- The store of a kind, or nil.

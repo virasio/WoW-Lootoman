@@ -110,7 +110,9 @@ Migrations.account = {
 	end,
 	-- 6 (1.0): the loot rolls lose their switch, Track Loot Rolls
 	-- (Migrations.RollsFrom), and the Loot Rolls window's opacity and border
-	-- become a roll look (Migrations.RollLookFrom).
+	-- become a roll look (Migrations.RollLookFrom), named after the first
+	-- profile by name that has it (the profile Default's "Default Profile",
+	-- since Default is the store's own).
 	function(db)
 		local names = {}
 		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
@@ -122,12 +124,12 @@ Migrations.account = {
 			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
 			if modules then
 				Migrations.RollsFrom(modules)
-				Migrations.RollLookFrom(db, name, modules)
+				Migrations.RollLookFrom(db, name == "Default" and "Default Profile" or name, modules)
 			end
 		end
 	end,
 	-- 7 (1.0): the highlights' sparkles and what shows above the object
-	-- become a highlights' look (Migrations.HighlightLookFrom).
+	-- become a highlights' look (Migrations.HighlightLookFrom), named as in 6.
 	function(db)
 		local names = {}
 		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
@@ -138,7 +140,7 @@ Migrations.account = {
 			local profile = db.profiles[name]
 			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
 			if modules then
-				Migrations.HighlightLookFrom(db, name, modules)
+				Migrations.HighlightLookFrom(db, name == "Default" and "Default Profile" or name, modules)
 			end
 		end
 	end,
@@ -172,12 +174,12 @@ function Migrations.RollsFrom(modules)
 end
 
 -- The Loot Rolls window's opacity (per cent) and border of a profile of 0.7
--- as a roll look the profile's window uses: the window's box with that
--- opacity, and without the game's frame when it had no border. A profile with
--- both at their defaults needs none; profiles with the same ones share one
--- look, named after the first of them by name (the profile Default's
--- "Default Profile", since Default is the store's own).
-function Migrations.RollLookFrom(db, profileName, modules)
+-- (its modules table, or a text's) as a roll look the profile's window uses:
+-- the window's box with that opacity, and without the game's frame when it
+-- had no border. A profile with both at their defaults needs none; profiles
+-- with the same ones share one look, named lookName after the first of them.
+-- db: what holds the account's sections (saved data, or a text's own).
+function Migrations.RollLookFrom(db, lookName, modules)
 	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
 	if not rolls then
 		return
@@ -202,7 +204,7 @@ function Migrations.RollLookFrom(db, profileName, modules)
 			end
 		end
 		if not found then
-			found = profileName == "Default" and "Default Profile" or profileName
+			found = lookName
 			looks[found] = { window = { box = box } }
 		end
 		rolls.windowLook = found
@@ -254,9 +256,9 @@ local HIGHLIGHT_DEFAULTS = {
 -- text. A number out of its range is brought into it; another value a look
 -- cannot hold the look leaves for its default. A profile with every value
 -- at its default needs none; profiles with the same values share one look,
--- named after the first of them by name (the profile Default's "Default
--- Profile", since Default is the store's own).
-function Migrations.HighlightLookFrom(db, profileName, modules)
+-- named lookName after the first of them. db and modules as for
+-- Migrations.RollLookFrom.
+function Migrations.HighlightLookFrom(db, lookName, modules)
 	local highlights = type(modules.Highlights) == "table" and modules.Highlights or nil
 	if not highlights then
 		return
@@ -294,7 +296,7 @@ function Migrations.HighlightLookFrom(db, profileName, modules)
 			end
 		end
 		if not found then
-			found = profileName == "Default" and "Default Profile" or profileName
+			found = lookName
 			looks[found] = look
 		end
 		highlights.look = found
