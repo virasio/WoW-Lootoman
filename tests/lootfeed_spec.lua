@@ -482,22 +482,24 @@ describe("loot feed module", function()
 		module:Set("maxRows", 3)
 		-- Three rows of 32 and two gaps of 6: the Large design drawn at 12 of 13.
 		assert.same({ 108, 277 }, { module.feed.frame.height, module.feed.frame.width })
-		module:Set("backgroundOpacity", 80)
-		module:Set("backgroundColor", "ff8000")
-		-- No background until it is switched on.
-		assert.equals(0, module.feed.frame.Back.alpha)
-		module:Set("background", true)
-		assert.same({ 0.8, { 1, 128 / 255, 0 } }, { module.feed.frame.Back.alpha, module.feed.frame.Back.pieces.center.vertex })
-		-- The margin fades out, or without the fade is as solid as the middle.
-		local corner = module.feed.frame.Back.pieces.topLeft
-		assert.same({ ns.Feed.Frames.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
-		local back = module.feed.frame.Back
-		assert.equals(16, back.pieces.top.height)
-		module:Set("backgroundFade", false)
+		local Looks = ns.Feed.Looks
+		Looks.SetDesign("Default", "background", "opacity", 80)
+		Looks.SetDesign("Default", "background", "color", "ff8000")
+		-- No background until it has a fill.
+		local box = module.feed.frame.Back.lookBox
+		assert.is_nil(box.pieces)
+		Looks.SetDesign("Default", "background", "fill", "color")
+		assert.same({ true, 0.8, { 1, 128 / 255, 0 } }, { box.pieces.center.shown, box.pieces.center.alpha, box.pieces.center.vertex })
+		-- The margin fades out, or without the soft edge is a plain box.
+		local corner = box.pieces.topLeft
+		assert.same({ ns.LookDraw.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
+		assert.equals(16, box.pieces.top.height)
+		Looks.SetDesign("Default", "background", "border", "none")
 		-- Solid, and only 4 pixels past the rows.
-		assert.same({ nil, { 1, 1, 1, 1 }, 4, 4 }, { corner.texture, corner.colorTexture, back.pieces.top.height, corner.width })
-		module:Set("backgroundFade", true)
-		assert.same({ ns.Feed.Frames.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
+		assert.same({ false, true, { 1, 128 / 255, 0, 0.8 } }, { corner.shown, box.plain.shown, box.plain.colorTexture })
+		assert.same({ "TOPLEFT", box, "TOPLEFT", -4, 4 }, box.plain.points[1])
+		Looks.SetDesign("Default", "background", "border", "soft")
+		assert.same({ true, false }, { corner.shown, box.plain.shown })
 		assert.equals(3, module.model.options.maxRows)
 		module:Set("direction", "down")
 		assert.equals("down", module.feed.options.direction)

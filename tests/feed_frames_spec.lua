@@ -28,9 +28,19 @@ describe("loot feed frames", function()
 
 	-- Feed options with the "Large" design at the default size: rows 35 high
 	-- with a gap of 7, so 42 apart.
-	local function options(extra)
+	-- A design with the background behind the rows on: black at half opacity,
+	-- fading out past them; background, other values of it.
+	local function backed(background)
 		local Design = ns.Feed.Design
-		local merged = { direction = "up", maxRows = 3, layout = Design.Layout(Design.LARGE, 13), opacity = 0.5 }
+		local changes = { fill = "color" }
+		for key, value in pairs(background or {}) do
+			changes[key] = value
+		end
+		return Design.Layout(Design.Current({ schema = Design.SCHEMA, base = "large", changes = { background = changes } }), 13)
+	end
+
+	local function options(extra)
+		local merged = { direction = "up", maxRows = 3, layout = backed() }
 		for key, value in pairs(extra or {}) do
 			merged[key] = value
 		end
@@ -302,7 +312,7 @@ describe("loot feed frames", function()
 			assert.same({ false, true, 36 }, { warning.Label.shown, warning.Amount.shown, warning.Icon.width })
 			-- The background spans both, and fades out past them by half an icon.
 			local back = feed.frame.Back
-			assert.same({ 76, 36, 18, 18 }, { back.width, back.height, back.pieces.left.width, back.pieces.top.height })
+			assert.same({ 76, 36, 18, 18 }, { back.width, back.height, back.lookBox.pieces.left.width, back.lookBox.pieces.top.height })
 			feed:SetOptions(options({ direction = "left", layout = icons }))
 			assert.same({ "BOTTOMRIGHT", feed.frame, "BOTTOMRIGHT", 0, 0 }, warning.points[1])
 			-- A stuck icon comes after the warning.
@@ -601,19 +611,19 @@ describe("loot feed frames", function()
 			local rows = { layout = Design.Layout(Design.LARGE) }
 			Frames.ApplyLayout(rowFrame, rows.layout)
 			Frames.Fill(rowFrame, { kind = "warning", amount = "1+2+3+4+5+6+7" }, rows)
-			assert.equals(rows.layout.parts.amount.fontSize, rowFrame.Amount.font[2])
+			assert.equals(rows.layout.parts.amount.size, rowFrame.Amount.font[2])
 		end)
 
-		it("draws the amount's own background when the design asks, with its opacity", function()
+		it("draws each text's plate when the design asks, with its opacity", function()
 			local Design = ns.Feed.Design
-			local design = Design.Current({ schema = Design.SCHEMA, base = "icons", changes = { amount = { background = true, opacity = 30 } } })
+			local design = Design.Current({ schema = Design.SCHEMA, base = "icons", changes = { amount = { plate = true, plateOpacity = 30 } } })
 			local rowFrame = Frames.CreateRow(nil)
 			local withBackground = { layout = Design.Layout(design, 13) }
 			Frames.ApplyLayout(rowFrame, withBackground.layout)
 			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 1, amount = 20 }, withBackground)
 			assert.same({ true, 0.3 }, { rowFrame.AmountBackground.shown, rowFrame.AmountBackground.colorTexture[4] })
 			-- The owned count's own, alike.
-			local owned = Design.Current({ schema = Design.SCHEMA, base = "icons", changes = { owned = { shown = true, background = true, opacity = 40 } } })
+			local owned = Design.Current({ schema = Design.SCHEMA, base = "icons", changes = { owned = { shown = true, plate = true, plateOpacity = 40 } } })
 			local ownedOptions = { layout = Design.Layout(owned, 13), showOwned = true }
 			Frames.ApplyLayout(rowFrame, ownedOptions.layout)
 			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", icon = 1, quality = 1, amount = 20, owned = 30 }, ownedOptions)
@@ -625,26 +635,53 @@ describe("loot feed frames", function()
 			assert.is_false(rowFrame.AmountBackground.shown)
 			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 1, amount = 20 }, { layout = Design.Layout(Design.ICONS, 13) })
 			assert.is_false(rowFrame.AmountBackground.shown)
+			-- The name has its own too.
+			local named = { layout = Design.Layout(Design.Current({ schema = Design.SCHEMA, base = "large",
+				changes = { name = { plate = true, plateColor = "ff0000", plateOpacity = 50 } } }), 13) }
+			Frames.ApplyLayout(rowFrame, named.layout)
+			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 1, amount = 20 }, named)
+			assert.same({ true, { 1, 0, 0, 0.5 } }, { rowFrame.LabelBackground.shown, rowFrame.LabelBackground.colorTexture })
 		end)
 
-		it("draws a border on the row's edges when the design asks, in its colour, width and opacity, not scaled", function()
+		it("colours a text in its own colour, or as the feed gives it", function()
+			local Design = ns.Feed.Design
+			local rowFrame = Frames.CreateRow(nil)
+			local plain = { layout = Design.Layout(Design.LARGE, 13) }
+			Frames.ApplyLayout(rowFrame, plain.layout)
+			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 4, amount = 20 }, plain)
+			local epic = rowFrame.Label.color
+			local own = { layout = Design.Layout(Design.Current({ schema = Design.SCHEMA, base = "large",
+				changes = { name = { colorMode = "own", color = "00ff00" }, amount = { colorMode = "own", color = "0000ff" } } }), 13) }
+			Frames.ApplyLayout(rowFrame, own.layout)
+			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 4, amount = 20 }, own)
+			assert.same({ { 0, 1, 0 }, { 0, 0, 1 } }, { rowFrame.Label.color, rowFrame.Amount.color })
+			Frames.ApplyLayout(rowFrame, plain.layout)
+			Frames.Fill(rowFrame, { kind = "item", name = "Cloth", quality = 4, amount = 20 }, plain)
+			assert.same(epic, rowFrame.Label.color)
+			assert.same({ 1, 1, 1 }, rowFrame.Amount.color)
+		end)
+
+		it("draws the row's box on the row itself: its background and a line border, not scaled", function()
 			local Design = ns.Feed.Design
 			local rowFrame = Frames.CreateRow(nil)
 			Frames.ApplyLayout(rowFrame, Design.Layout(Design.LARGE, 13))
-			for _, edge in pairs(rowFrame.RowBorder) do
-				assert.is_false(edge.shown)
-			end
+			assert.is_nil(rowFrame.lines)
+			assert.is_nil(rowFrame.lookBox)
 			local design = Design.Current({ schema = Design.SCHEMA, base = "large",
-				changes = { row = { border = true, borderColor = "ff8000", borderWidth = 2, borderOpacity = 40 } } })
+				changes = { row = { fill = "color", color = "336699", opacity = 40, border = "line", borderColor = "ff8000", borderWidth = 2,
+					borderOpacity = 40 } } })
 			Frames.ApplyLayout(rowFrame, Design.Layout(design, 26))
-			local edges = rowFrame.RowBorder
-			assert.same({ true, true, true, true }, { edges.top.shown, edges.bottom.shown, edges.left.shown, edges.right.shown })
-			assert.same({ 2, 2, 2, 2 }, { edges.top.height, edges.bottom.height, edges.left.width, edges.right.width })
-			assert.same({ 1, 128 / 255, 0, 0.4 }, edges.left.colorTexture)
-			-- Each edge along its side of the row.
-			local function along(edge) return { edge.points[1][1], edge.points[2][1] } end
-			assert.same({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } },
-				{ along(edges.top), along(edges.bottom), along(edges.left), along(edges.right) })
+			local edges = rowFrame.lines
+			assert.same({ true, true, true, true }, { edges[1].shown, edges[2].shown, edges[3].shown, edges[4].shown })
+			assert.same({ 2, 2, 2, 2 }, { edges[1].height, edges[2].height, edges[3].width, edges[4].width })
+			assert.same({ 1, 128 / 255, 0, 0.4 }, edges[3].colorTexture)
+			assert.same({ true, { 0.2, 0.4, 0.6, 0.4 } }, { rowFrame.plain.shown, rowFrame.plain.colorTexture })
+			-- Behind the row's parts, on the row itself.
+			assert.equals(rowFrame, rowFrame.plain.parent)
+			-- The game's border: the tooltip's edge.
+			design = Design.Current({ schema = Design.SCHEMA, base = "large", changes = { row = { border = "game" } } })
+			Frames.ApplyLayout(rowFrame, Design.Layout(design, 13))
+			assert.same({ "TooltipDefaultLayout", false }, { rowFrame.edge.layoutName, edges[1].shown })
 		end)
 
 		it("shows the owned count and the glow, and hides them when turned off", function()
@@ -679,17 +716,17 @@ describe("loot feed frames", function()
 			model:Add({ kind = "money", amount = 100 }, 0)
 			model:Add({ kind = "xp", amount = 50 }, 0)
 			feed:Draw(1)
-			local back, pieces = feed.frame.Back, feed.frame.Back.pieces
+			local back, pieces = feed.frame.Back, feed.frame.Back.lookBox.pieces
 			assert.same({ true, rows.width, two }, { back.shown, back.width, back.height })
 			assert.same({ "BOTTOMLEFT", feed.frame, "BOTTOMLEFT", 0, 0 }, back.points[1])
 			-- Nine pieces of the fade texture: corners whole, edges stretched along their length, a solid centre.
 			assert.same({ margin, margin, margin, margin }, { pieces.top.height, pieces.left.width, pieces.topLeft.width, pieces.topLeft.height })
 			assert.same({ { 0, 0.5, 0, 0.5 }, { 0.49, 0.51, 0, 0.5 }, { 0.49, 0.51, 0.49, 0.51 } },
 				{ pieces.topLeft.texCoord, pieces.top.texCoord, pieces.center.texCoord })
-			assert.same({ "Interface\\AddOns\\Lootoman\\Art\\Fade", 0.5, { 0, 0, 0 } }, { pieces.center.texture, back.alpha, pieces.center.vertex })
+			assert.same({ "Interface\\AddOns\\Lootoman\\Art\\Fade", 0.5, { 0, 0, 0 } }, { pieces.center.texture, pieces.center.alpha, pieces.center.vertex })
 			-- In the look's colour.
-			feed:SetOptions(options({ color = { 1, 0, 0 }, opacity = 0.3 }))
-			assert.same({ 0.3, { 1, 0, 0 } }, { back.alpha, pieces.bottomRight.vertex })
+			feed:SetOptions(options({ layout = backed({ color = "ff0000", opacity = 30 }) }))
+			assert.same({ 0.3, { 1, 0, 0 } }, { pieces.bottomRight.alpha, pieces.bottomRight.vertex })
 			-- A third row: the background eases to it.
 			model:Add({ kind = "item", id = 2589, name = "Linen Cloth", link = LINK, icon = 1, quality = 1, amount = 1 }, 1)
 			feed:Draw(1)

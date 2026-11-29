@@ -22,7 +22,9 @@ local LookParts = ns.LookParts
 -- options: where ("window" or nil); margin, how far a soft edge reaches
 -- past the rect (default 8); pad, how far a fill without a soft edge reaches
 -- past it (default 0); level, the frame level under the holder's content;
--- nineSlice, a window's own NineSlice to use for its game border.
+-- nineSlice, a window's own NineSlice to use for its game border; onHolder,
+-- to draw on the holder itself rather than on a frame behind it (a row,
+-- whose own textures then stay over its box).
 local LookDraw = {}
 ns.LookDraw = LookDraw
 
@@ -51,6 +53,9 @@ local EDGES = { { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "T
 
 -- The frame that holds a box's pieces, under the holder's content.
 local function boxFrame(holder, options)
+	if options.onHolder then
+		return holder
+	end
 	local box = holder.lookBox
 	if box then
 		return box
@@ -230,7 +235,9 @@ function LookDraw.Box(holder, part, options)
 			line:Hide()
 		end
 	end
-	box:Show()
+	if not options.onHolder then
+		box:Show()
+	end
 	return box
 end
 

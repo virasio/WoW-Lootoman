@@ -117,7 +117,7 @@ end
 -- the number and the coin apart, for a smaller text that has to fit.
 local function shortMoney(copper, layout)
 	local text, coin = ns.Text.ShortMoney(copper, decimalPoint())
-	return text .. coinMarkup(coin, layout.parts.amount.fontSize), text, coin
+	return text .. coinMarkup(coin, layout.parts.amount.size), text, coin
 end
 
 -- What a row shows: { icon, label, labelColor, amount, amountColor, border,
@@ -305,7 +305,7 @@ Frames.MIN_FONT_SIZE = 6
 -- before may have left it smaller; the size is guessed from the width, then
 -- lowered while the text is still too wide, as long as it narrows.
 local function fitText(region, face, part, available, textAt)
-	local size = part.fontSize
+	local size = part.size
 	styleText(region, face, size, part.style)
 	region:SetText(textAt(size))
 	local width = region:GetUnboundedStringWidth()
@@ -327,27 +327,8 @@ function Frames.CreateRow(parent)
 	local rowFrame = CreateFrame("Frame", nil, parent)
 	rowFrame:SetMouseClickEnabled(false)
 	rowFrame:SetMouseMotionEnabled(true)
-	-- The row's own background, when the design asks: behind all of it.
-	rowFrame.RowBackground = rowFrame:CreateTexture(nil, "BACKGROUND", nil, -1)
-	rowFrame.RowBackground:SetAllPoints()
-	rowFrame.RowBackground:Hide()
-	-- Its border, four thin edges inside its box, over the background and under
-	-- the parts.
-	rowFrame.RowBorder = {}
-	for _, side in ipairs({ "top", "bottom", "left", "right" }) do
-		local edge = rowFrame:CreateTexture(nil, "BACKGROUND", nil, 0)
-		edge:Hide()
-		rowFrame.RowBorder[side] = edge
-	end
-	local border = rowFrame.RowBorder
-	border.top:SetPoint("TOPLEFT")
-	border.top:SetPoint("TOPRIGHT")
-	border.bottom:SetPoint("BOTTOMLEFT")
-	border.bottom:SetPoint("BOTTOMRIGHT")
-	border.left:SetPoint("TOPLEFT")
-	border.left:SetPoint("BOTTOMLEFT")
-	border.right:SetPoint("TOPRIGHT")
-	border.right:SetPoint("BOTTOMRIGHT")
+	-- The row's own box (its background and border, the design's row) is
+	-- drawn on the row itself, behind its parts (LookDraw.Box, ApplyLayout).
 	rowFrame.Icon = rowFrame:CreateTexture(nil, "ARTWORK")
 	rowFrame.Glow = rowFrame:CreateTexture(nil, "OVERLAY", nil, 1)
 	rowFrame.Glow:SetBlendMode("ADD")
@@ -358,8 +339,13 @@ function Frames.CreateRow(parent)
 	for _, text in ipairs({ rowFrame.Owned, rowFrame.Label, rowFrame.Amount }) do
 		text:SetWordWrap(false)
 	end
-	-- The amount's and the owned count's own backgrounds, when the design asks:
-	-- over the icon and its border, under the text.
+	-- Each text's plate, when the design asks: over the icon and its border,
+	-- under the text.
+	rowFrame.LabelBackground = rowFrame:CreateTexture(nil, "OVERLAY", nil, 3)
+	rowFrame.LabelBackground:SetPoint("TOPLEFT", rowFrame.Label, "TOPLEFT", -2, 1)
+	rowFrame.LabelBackground:SetPoint("BOTTOMRIGHT", rowFrame.Label, "BOTTOMRIGHT", 2, -1)
+	rowFrame.LabelBackground:Hide()
+	rowFrame.Label:SetDrawLayer("OVERLAY", 4)
 	rowFrame.AmountBackground = rowFrame:CreateTexture(nil, "OVERLAY", nil, 3)
 	rowFrame.AmountBackground:SetPoint("TOPLEFT", rowFrame.Amount, "TOPLEFT", -2, 1)
 	rowFrame.AmountBackground:SetPoint("BOTTOMRIGHT", rowFrame.Amount, "BOTTOMRIGHT", 2, -1)
@@ -414,26 +400,24 @@ local function regionOf(rowFrame, element)
 	return element == "row" and rowFrame or rowFrame[Frames.REGIONS[element]]
 end
 
+-- A text in its own colour (its part's colorMode "own"), else in the colour
+-- the feed gives it (an item's quality, a gain or a loss); with neither, it
+-- keeps the one it has.
+local function textColor(region, part, gameColor)
+	local color = part.colorMode == "own" and { Design.RGB(part.color) } or gameColor
+	if color then
+		region:SetTextColor(color[1], color[2], color[3])
+	end
+end
+
 -- Sizes and places a row's parts for a layout: each part on its anchor's
 -- point, the texts in their fonts and alignment.
 function Frames.ApplyLayout(rowFrame, layout)
 	local font = getFonts()
 	local parts = layout.parts
 	rowFrame:SetSize(layout.width, layout.height)
-	local r, g, b = Design.RGB(layout.color)
-	rowFrame.RowBackground:SetColorTexture(r, g, b, layout.opacity / 100)
-	rowFrame.RowBackground:SetShown(layout.background)
-	local br, bg, bb = Design.RGB(layout.borderColor or "ffffff")
-	local width = layout.borderWidth or 1
-	for side, edge in pairs(rowFrame.RowBorder) do
-		edge:SetColorTexture(br, bg, bb, (layout.borderOpacity or 50) / 100)
-		if side == "top" or side == "bottom" then
-			edge:SetHeight(width)
-		else
-			edge:SetWidth(width)
-		end
-		edge:SetShown(layout.border == true)
-	end
+	-- The design's row is the row's box: its keys are a box's.
+	ns.LookDraw.Box(rowFrame, layout, { onHolder = true })
 	local size = parts.icon.pixels
 	rowFrame.Icon:SetSize(size, size)
 	local border = math.floor(size * Frames.BORDER_SCALE + 0.5)
@@ -448,7 +432,7 @@ function Frames.ApplyLayout(rowFrame, layout)
 		region:SetPoint(Design.OwnPoint(layout, name), regionOf(rowFrame, part.anchor), part.point, part.x, part.y)
 		if Design.TEXTS[name] then
 			local face = name == "owned" and font.number or font.text
-			styleText(region, face, part.fontSize, part.style)
+			styleText(region, face, part.size, part.style)
 			region:SetJustifyH(part.align)
 		end
 	end
@@ -502,9 +486,8 @@ function Frames.Fill(rowFrame, row, options, stuck)
 	rowFrame.Owned:SetText(look.ownedText or "")
 	rowFrame.Amount:SetShown(parts.amount.shown and look.amount ~= nil)
 	rowFrame.Amount:SetText(look.amount or "")
-	if look.amountColor then
-		rowFrame.Amount:SetTextColor(look.amountColor[1], look.amountColor[2], look.amountColor[3])
-	end
+	textColor(rowFrame.Amount, parts.amount, look.amountColor)
+	textColor(rowFrame.Owned, parts.owned, WHITE)
 	if Design.View(options.layout) == "icons" then
 		local font, available = getFonts(), parts.icon.pixels
 		fitText(rowFrame.Amount, font.text, parts.amount, available, function(size)
@@ -516,7 +499,7 @@ function Frames.Fill(rowFrame, row, options, stuck)
 	end
 	rowFrame.Label:SetShown(parts.name.shown)
 	rowFrame.Label:SetText(look.label)
-	rowFrame.Label:SetTextColor(look.labelColor[1], look.labelColor[2], look.labelColor[3])
+	textColor(rowFrame.Label, parts.name, look.labelColor)
 	-- Each text takes the width of its words, as far as the design and the room
 	-- up to the row's edge allow; a long name leaves room for the amount after it.
 	local widths = {}
@@ -531,11 +514,11 @@ function Frames.Fill(rowFrame, row, options, stuck)
 		region:SetWidth(math.max(1, width))
 		region:SetShown(region:IsShown() and width >= 1)
 	end
-	for name, texture in pairs({ amount = rowFrame.AmountBackground, owned = rowFrame.OwnedBackground }) do
+	for name, texture in pairs({ name = rowFrame.LabelBackground, amount = rowFrame.AmountBackground, owned = rowFrame.OwnedBackground }) do
 		local part = parts[name]
-		local r, g, b = Design.RGB(part.color)
-		texture:SetColorTexture(r, g, b, part.opacity / 100)
-		texture:SetShown(part.background and rowFrame[Frames.REGIONS[name]]:IsShown())
+		local r, g, b = Design.RGB(part.plateColor)
+		texture:SetColorTexture(r, g, b, part.plateOpacity / 100)
+		texture:SetShown(part.plate and rowFrame[Frames.REGIONS[name]]:IsShown())
 	end
 	-- The quest mark as soon as the item is known to start a quest ("!"), or the
 	-- gold quest border on the icon of a quest item; the pin and the clicks for
@@ -549,7 +532,7 @@ function Frames.Fill(rowFrame, row, options, stuck)
 	rowFrame.Pin:SetSize(size, size)
 	local waiting = stuck and stuck.waiting or 0
 	local font = getFonts().number
-	styleText(rowFrame.Waiting, font, parts.owned.fontSize, parts.owned.style)
+	styleText(rowFrame.Waiting, font, parts.owned.size, parts.owned.style)
 	rowFrame.Waiting:SetText(waiting > 0 and ("+%d"):format(waiting) or "")
 	rowFrame.Waiting:SetShown(waiting > 0)
 	rowFrame.stuck, rowFrame.waiting = stuck ~= nil, waiting
@@ -711,100 +694,33 @@ local function release(feed, row, rowFrame)
 end
 
 -- The shared background spans the rows on screen and the warning, from the
--- anchor edge to the farthest one, in the look's colour and opacity, and
--- reaches past them on every side by half a row's height (or of an icon's
--- size), fading out there. It is nine pieces of one texture of Lootoman's
--- own, made by a script in the project (Art/Fade.tga: white, its alpha
--- falling off smoothly from its centre to its edges): each corner piece takes
--- a quarter of it and each edge piece a strip of half of it, stretched to the
--- margin, so the whole falloff spans the margin whatever its size and is
--- round at the corners; a solid centre lies over the rows. Its size eases to the rows' in EASE seconds.
-Frames.FADE = [[Interface\AddOns\Lootoman\Art\Fade]]
+-- anchor edge to the farthest one, and is the design's part "background", a
+-- box (LookDraw.Box) behind them: with its soft edge it reaches past them on
+-- every side by half a row's height (or of an icon's size), fading out
+-- there; a plain one reaches SOLID_MARGIN pixels past them. Its size eases to
+-- the rows' in EASE seconds.
 Frames.EASE = 0.15
--- Each piece and its texture coordinates (left, right, top, bottom).
-local PIECES = {
-	center = { 0.49, 0.51, 0.49, 0.51 },
-	top = { 0.49, 0.51, 0, 0.5 },
-	bottom = { 0.49, 0.51, 0.5, 1 },
-	left = { 0, 0.5, 0.49, 0.51 },
-	right = { 0.5, 1, 0.49, 0.51 },
-	topLeft = { 0, 0.5, 0, 0.5 },
-	topRight = { 0.5, 1, 0, 0.5 },
-	bottomLeft = { 0, 0.5, 0.5, 1 },
-	bottomRight = { 0.5, 1, 0.5, 1 },
-}
-local CORNERS = { "topLeft", "topRight", "bottomLeft", "bottomRight" }
-
--- How far the background reaches past the rows: with the fade, FADE_SHARE of
--- a row's height (or of an icon's size), over which it fades out; without it,
--- SOLID_MARGIN pixels.
 Frames.FADE_SHARE = 0.5
 Frames.SOLID_MARGIN = 4
 
-function Frames.BackgroundMargin(layout, fade)
-	if fade == false then
-		return Frames.SOLID_MARGIN
-	end
+-- How far a soft background reaches past the rows.
+function Frames.BackgroundMargin(layout)
 	return math.max(1, math.floor(layout.height * Frames.FADE_SHARE + 0.5))
 end
 
+-- The frame the background is drawn behind: placed over the rows.
 function Frames.CreateBackground(frame)
 	local back = CreateFrame("Frame", nil, frame)
 	-- Under the rows, which are the feed frame's children too.
 	back:SetFrameLevel(frame:GetFrameLevel())
-	back.pieces = {}
-	for name, coords in pairs(PIECES) do
-		local piece = back:CreateTexture(nil, "BACKGROUND")
-		piece:SetTexture(Frames.FADE)
-		piece:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-		back.pieces[name] = piece
-		back.fade = true
-	end
-	local pieces = back.pieces
-	pieces.center:SetAllPoints(back)
-	pieces.top:SetPoint("BOTTOMLEFT", back, "TOPLEFT")
-	pieces.top:SetPoint("BOTTOMRIGHT", back, "TOPRIGHT")
-	pieces.bottom:SetPoint("TOPLEFT", back, "BOTTOMLEFT")
-	pieces.bottom:SetPoint("TOPRIGHT", back, "BOTTOMRIGHT")
-	pieces.left:SetPoint("TOPRIGHT", back, "TOPLEFT")
-	pieces.left:SetPoint("BOTTOMRIGHT", back, "BOTTOMLEFT")
-	pieces.right:SetPoint("TOPLEFT", back, "TOPRIGHT")
-	pieces.right:SetPoint("BOTTOMLEFT", back, "BOTTOMRIGHT")
-	pieces.topLeft:SetPoint("BOTTOMRIGHT", back, "TOPLEFT")
-	pieces.topRight:SetPoint("BOTTOMLEFT", back, "TOPRIGHT")
-	pieces.bottomLeft:SetPoint("TOPRIGHT", back, "BOTTOMLEFT")
-	pieces.bottomRight:SetPoint("TOPLEFT", back, "BOTTOMRIGHT")
 	back:Hide()
 	return back
 end
 
--- The look's margin, colour ({ r, g, b }), opacity (0 to 1) and whether the
--- margin fades out (else it is solid, as the middle is).
-function Frames.StyleBackground(back, margin, color, opacity, fade)
-	local pieces = back.pieces
-	if back.fade ~= fade then
-		back.fade = fade
-		for name, piece in pairs(pieces) do
-			if fade then
-				piece:SetTexture(Frames.FADE)
-				local coords = PIECES[name]
-				piece:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
-			else
-				piece:SetColorTexture(1, 1, 1, 1)
-			end
-		end
-	end
-	pieces.top:SetHeight(margin)
-	pieces.bottom:SetHeight(margin)
-	pieces.left:SetWidth(margin)
-	pieces.right:SetWidth(margin)
-	for _, name in ipairs(CORNERS) do
-		pieces[name]:SetSize(margin, margin)
-	end
-	for _, piece in pairs(pieces) do
-		piece:SetVertexColor(color[1], color[2], color[3])
-	end
-	back:SetAlpha(opacity)
+-- Draws a design's background behind its frame.
+function Frames.StyleBackground(back, layout)
+	ns.LookDraw.Box(back, layout.parts.background, { margin = Frames.BackgroundMargin(layout), pad = Frames.SOLID_MARGIN,
+		level = back:GetFrameLevel() })
 end
 
 -- Places the background over the rows on screen and the warning; returns true
@@ -930,8 +846,7 @@ function FeedMixin:SetOptions(options)
 	end
 	Frames.ApplyLayout(self.warningRow, layout)
 	placeWarnings(self)
-	Frames.StyleBackground(self.frame.Back, Frames.BackgroundMargin(layout, options.fade ~= false), options.color or { 0, 0, 0 },
-		options.opacity or 0, options.fade ~= false)
+	Frames.StyleBackground(self.frame.Back, layout)
 	for _, rowFrame in ipairs(self.rows) do
 		Frames.ApplyLayout(rowFrame, layout)
 	end

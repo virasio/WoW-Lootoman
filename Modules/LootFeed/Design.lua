@@ -6,20 +6,23 @@ local _, ns = ...
 -- edits the player's one.
 --
 -- The row: height, width and gap (between rows), its view: "rows" (the
--- default), or "icons" for the compact view of icons only, a background of
--- its own behind each row (background, its color as "rrggbb" and its opacity
--- in percent), and a border around it (border, borderColor, borderWidth in
--- pixels, which the size does not scale, and borderOpacity). Parts, each with
+-- default), or "icons" for the compact view of icons only, and its own box
+-- behind it, a look part of the kind "box" (Core/LookParts.lua: fill, color,
+-- opacity, border "none", "game" or "line", borderColor, borderWidth in
+-- pixels, which the size does not scale, borderOpacity). The background
+-- behind all the rows is the part "background", a box too, its border also
+-- "soft" (the default: it fades out past the rows). Parts, each with
 -- shown:
 --   icon                  size, in percent of the row's height; qualityBorder,
 --                         whether it wears the border of the item's quality
 --                         (and the junk row's gray one, the warning's red one)
 --   glow                  over the icon of rare and better items
---   name, amount, owned   texts: fontSize; width, the most a text may take;
---                         align, LEFT or RIGHT; the amount and the owned count
---                         also a background of their own (background, color
---                         and opacity, as the row's); the owned count what it
---                         counts (count: "all", bags and bank, or "bags")
+--   name, amount, owned   texts, look parts of the kind "text" (size,
+--                         colorMode "game" for the feed's own colours or "own",
+--                         color, style, plate, plateColor, plateOpacity); width,
+--                         the most a text may take; align, LEFT or RIGHT; the
+--                         owned count what it counts (count: "all", bags and
+--                         bank, or "bags")
 -- Every part but the glow is anchored to an element (anchor: "row", "icon",
 -- "name", "amount" or "owned") at one of its points (point: TOPLEFT …
 -- BOTTOMRIGHT), and moved from there by x, y. The part's own point follows
@@ -36,10 +39,12 @@ local _, ns = ...
 -- inside it or beside it: their box is the icon and one icon's size around it.
 --
 -- A player's design is part of a feed look (Looks.lua):
---   { schema = 1, base = "large", changes = { name = { x = 12 }, row = { height = 40 } } }
+--   { schema = 2, base = "large", changes = { name = { x = 12 }, row = { height = 40 } } }
 -- It keeps only the values that differ from its built-in base design, its
 -- template, so later improvements to a built-in design reach every value the
--- player did not change. Changes saved under another schema are dropped.
+-- player did not change. Changes saved under another schema are dropped:
+-- the saved data's and the profile texts' older designs are upgraded first
+-- (Migrations.FeedLookToParts).
 ns.Feed = ns.Feed or {}
 local Design = {}
 ns.Feed.Design = Design
@@ -49,7 +54,7 @@ Design.BASE_SIZE = 13
 -- drawn at 12, the default of the look's size that 0.5.9 folded into each
 -- design (saved data, schema 4).
 Design.SIZE = 12
-Design.SCHEMA = 1
+Design.SCHEMA = 2
 -- Parts move on a grid of this many design pixels.
 Design.GRID = 2
 -- The least room a text keeps up to the row's edge, so it cannot vanish: about
@@ -66,27 +71,33 @@ Design.COUNTS = { "all", "bags" }
 -- The parts that are anchored, in the order they are listed.
 Design.PLACED = { "icon", "name", "amount", "owned" }
 
+-- The background behind all the rows, the same in every built-in design: off,
+-- black at half opacity when on, fading out past the rows.
+local BACKGROUND = { fill = "none", color = "000000", opacity = 50, border = "soft", borderColor = "ffffff", borderWidth = 1, borderOpacity = 50 }
+
 -- The default: a big icon like the default UI's loot roll, the name and the
 -- amount after it, the owned count on the icon.
 Design.LARGE = {
 	height = 35,
 	gap = 7,
 	width = 300,
-	background = false,
+	fill = "none",
 	color = "000000",
 	opacity = 60,
-	border = false,
+	border = "none",
 	borderColor = "ffffff",
 	borderWidth = 1,
 	borderOpacity = 50,
 	parts = {
 		icon = { shown = true, size = 100, qualityBorder = true, anchor = "row", point = "LEFT", x = 0, y = 0 },
 		glow = { shown = true },
-		name = { shown = true, fontSize = 13, style = "none", width = 200, align = "LEFT", anchor = "icon", point = "RIGHT", x = 11, y = 0 },
-		amount = { shown = true, fontSize = 13, style = "none", width = 80, align = "LEFT", anchor = "name", point = "RIGHT", x = 6, y = 0,
-			background = false, color = "000000", opacity = 60 },
-		owned = { shown = false, fontSize = 12, style = "none", width = 40, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -4, y = 3,
-			background = false, color = "000000", opacity = 60, count = "bags" },
+		background = BACKGROUND,
+		name = { shown = true, size = 13, style = "none", width = 200, align = "LEFT", anchor = "icon", point = "RIGHT", x = 11, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		amount = { shown = true, size = 13, style = "none", width = 80, align = "LEFT", anchor = "name", point = "RIGHT", x = 6, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		owned = { shown = false, size = 12, style = "none", width = 40, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -4, y = 3,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60, count = "bags" },
 	},
 }
 
@@ -95,21 +106,23 @@ Design.COMPACT = {
 	height = 24,
 	gap = 3,
 	width = 260,
-	background = false,
+	fill = "none",
 	color = "000000",
 	opacity = 60,
-	border = false,
+	border = "none",
 	borderColor = "ffffff",
 	borderWidth = 1,
 	borderOpacity = 50,
 	parts = {
 		icon = { shown = true, size = 100, qualityBorder = true, anchor = "row", point = "LEFT", x = 0, y = 0 },
 		glow = { shown = true },
-		name = { shown = true, fontSize = 12, style = "none", width = 180, align = "LEFT", anchor = "icon", point = "RIGHT", x = 6, y = 0 },
-		amount = { shown = true, fontSize = 12, style = "none", width = 60, align = "LEFT", anchor = "name", point = "RIGHT", x = 5, y = 0,
-			background = false, color = "000000", opacity = 60 },
-		owned = { shown = false, fontSize = 10, style = "none", width = 30, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
-			background = false, color = "000000", opacity = 60, count = "bags" },
+		background = BACKGROUND,
+		name = { shown = true, size = 12, style = "none", width = 180, align = "LEFT", anchor = "icon", point = "RIGHT", x = 6, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		amount = { shown = true, size = 12, style = "none", width = 60, align = "LEFT", anchor = "name", point = "RIGHT", x = 5, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		owned = { shown = false, size = 10, style = "none", width = 30, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60, count = "bags" },
 	},
 }
 
@@ -118,21 +131,23 @@ Design.MINIMAL = {
 	height = 16,
 	gap = 2,
 	width = 220,
-	background = false,
+	fill = "none",
 	color = "000000",
 	opacity = 60,
-	border = false,
+	border = "none",
 	borderColor = "ffffff",
 	borderWidth = 1,
 	borderOpacity = 50,
 	parts = {
 		icon = { shown = false, size = 100, qualityBorder = true, anchor = "row", point = "LEFT", x = 0, y = 0 },
 		glow = { shown = false },
-		name = { shown = true, fontSize = 13, style = "none", width = 180, align = "LEFT", anchor = "row", point = "LEFT", x = 0, y = 0 },
-		amount = { shown = true, fontSize = 13, style = "none", width = 60, align = "LEFT", anchor = "name", point = "RIGHT", x = 5, y = 0,
-			background = false, color = "000000", opacity = 60 },
-		owned = { shown = false, fontSize = 10, style = "none", width = 30, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
-			background = false, color = "000000", opacity = 60, count = "bags" },
+		background = BACKGROUND,
+		name = { shown = true, size = 13, style = "none", width = 180, align = "LEFT", anchor = "row", point = "LEFT", x = 0, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		amount = { shown = true, size = 13, style = "none", width = 60, align = "LEFT", anchor = "name", point = "RIGHT", x = 5, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		owned = { shown = false, size = 10, style = "none", width = 30, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60, count = "bags" },
 	},
 }
 
@@ -143,21 +158,23 @@ Design.ICONS = {
 	height = 36,
 	gap = 4,
 	width = 36,
-	background = false,
+	fill = "none",
 	color = "000000",
 	opacity = 60,
-	border = false,
+	border = "none",
 	borderColor = "ffffff",
 	borderWidth = 1,
 	borderOpacity = 50,
 	parts = {
 		icon = { shown = true, size = 100, qualityBorder = true, anchor = "row", point = "CENTER", x = 0, y = 0 },
 		glow = { shown = true },
-		name = { shown = false, fontSize = 13, style = "none", width = 20, align = "LEFT", anchor = "row", point = "LEFT", x = 0, y = 0 },
-		amount = { shown = true, fontSize = 13, style = "none", width = 60, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
-			background = false, color = "000000", opacity = 60 },
-		owned = { shown = false, fontSize = 10, style = "none", width = 40, align = "RIGHT", anchor = "icon", point = "TOPRIGHT", x = -2, y = -2,
-			background = false, color = "000000", opacity = 60, count = "bags" },
+		background = BACKGROUND,
+		name = { shown = false, size = 13, style = "none", width = 20, align = "LEFT", anchor = "row", point = "LEFT", x = 0, y = 0,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		amount = { shown = true, size = 13, style = "none", width = 60, align = "RIGHT", anchor = "icon", point = "BOTTOMRIGHT", x = -2, y = 2,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60 },
+		owned = { shown = false, size = 10, style = "none", width = 40, align = "RIGHT", anchor = "icon", point = "TOPRIGHT", x = -2, y = -2,
+			colorMode = "game", color = "ffffff", plate = false, plateColor = "000000", plateOpacity = 60, count = "bags" },
 	},
 }
 
@@ -165,22 +182,29 @@ Design.BUILT_IN = { large = Design.LARGE, compact = Design.COMPACT, minimal = De
 -- In the order the designer lists them.
 Design.ORDER = { "large", "compact", "minimal", "icons" }
 
-local TEXT_LIMITS = { fontSize = { 8, 24 }, width = { 20, 600 } }
-
 -- The range of every number that is not a place; places keep a part inside
 -- the row (Range, Fit).
 Design.LIMITS = {
 	row = { height = { 12, 80 }, width = { 120, 600 }, gap = { 0, 30 }, opacity = { 0, 100 }, borderWidth = { 1, 4 },
 		borderOpacity = { 0, 100 } },
 	icon = { size = { 20, 100 } },
-	name = TEXT_LIMITS,
-	amount = { fontSize = TEXT_LIMITS.fontSize, width = TEXT_LIMITS.width, opacity = { 0, 100 } },
-	owned = { fontSize = { 6, 20 }, width = { 20, 600 }, opacity = { 0, 100 } },
+	name = { size = { 8, 24 }, width = { 20, 600 }, plateOpacity = { 0, 100 } },
+	amount = { size = { 8, 24 }, width = { 20, 600 }, plateOpacity = { 0, 100 } },
+	owned = { size = { 6, 20 }, width = { 20, 600 }, plateOpacity = { 0, 100 } },
+	background = { opacity = { 0, 100 }, borderWidth = { 1, 4 }, borderOpacity = { 0, 100 } },
 }
 
--- The values that are lengths, scaled with the size setting; an icon's size is
--- a percentage and is not.
-local LENGTHS = { height = true, width = true, gap = true, fontSize = true, x = true, y = true }
+-- The values that are lengths, scaled with the size setting; a text's size is
+-- one, an icon's size is a percentage and is not.
+local LENGTHS = { height = true, width = true, gap = true, x = true, y = true }
+local TEXT_LENGTHS = { height = true, width = true, gap = true, size = true, x = true, y = true }
+
+-- The look parts (Core/LookParts.lua) that check a box's and a text's values:
+-- a row's border is never soft (it would reach into the next row).
+local LookParts = ns.LookParts
+Design.ROW_BOX = LookParts.Spec("box", { choices = { border = { "none", "game", "line" } }, defaults = { opacity = 60 } })
+Design.BACKGROUND_BOX = LookParts.Spec("box", { defaults = { opacity = 50, border = "soft" } })
+Design.TEXT = LookParts.Spec("text", { only = { "colorMode", "color", "style", "plate", "plateColor", "plateOpacity" } })
 
 local function contains(list, value)
 	for _, item in ipairs(list) do
@@ -304,7 +328,7 @@ local function arrange(design, textWidth)
 			local room = side == "LEFT" and box.right - x or side == "RIGHT" and x - box.left
 				or 2 * math.min(x - box.left, box.right - x)
 			partWidth = math.max(0, textWidth(name, room))
-			partHeight = part.fontSize
+			partHeight = part.size
 		else
 			partWidth = Design.IconSize(design)
 			partHeight = partWidth
@@ -387,7 +411,7 @@ function Design.Fit(design)
 	local box = boxOf(design)
 	for name in pairs(Design.TEXTS) do
 		local part, limits = parts[name], Design.LIMITS[name]
-		part.fontSize = clamp(part.fontSize, limits.fontSize[1], math.min(limits.fontSize[2], box.top - box.bottom))
+		part.size = clamp(part.size, limits.size[1], math.min(limits.size[2], box.top - box.bottom))
 		part.width = clamp(part.width, limits.width[1], math.min(limits.width[2], box.right - box.left))
 	end
 	local function least(name)
@@ -439,10 +463,14 @@ local function valid(design, part, key, value)
 		return contains(Design.ALIGNS, value)
 	elseif key == "count" then
 		return contains(Design.COUNTS, value)
-	elseif key == "style" then
-		return contains(Design.STYLES, value)
-	elseif key == "color" or key == "borderColor" then
-		return value:match("^%x%x%x%x%x%x$") ~= nil
+	end
+	-- A box's and a text's values as their look part takes them; a number is
+	-- brought into its range when it is set (LIMITS).
+	local spec = (part == "row" and Design.ROW_BOX) or (part == "background" and Design.BACKGROUND_BOX)
+		or (Design.TEXTS[part] and Design.TEXT) or nil
+	local field = spec and spec.fields[key]
+	if field and field.offered and not field.range then
+		return LookParts.Valid(spec, key, value)
 	end
 	return true
 end
@@ -508,7 +536,7 @@ function Design.Range(design, part, key)
 	local low, high = limit[1], limit[2]
 	if Design.TEXTS[part] then
 		local box = boxOf(design)
-		if key == "fontSize" then
+		if key == "size" then
 			high = math.min(high, box.top - box.bottom)
 		elseif key == "width" then
 			high = math.min(high, box.right - box.left)
@@ -602,8 +630,9 @@ function Design.Layout(design, size)
 	end
 	for name, part in pairs(design.parts) do
 		local scaled = {}
+		local lengths = Design.TEXTS[name] and TEXT_LENGTHS or LENGTHS
 		for key, value in pairs(part) do
-			scaled[key] = LENGTHS[key] and px(value, scale) or value
+			scaled[key] = lengths[key] and px(value, scale) or value
 		end
 		layout.parts[name] = scaled
 	end

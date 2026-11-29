@@ -61,7 +61,7 @@ describe("profile texts", function()
 		assert.same({}, read.sections["module:LootFeed"])
 		assert.same({ Modern = { point = "TOP", x = 10, y = -20 } }, read.sections["positions:LootFeed"])
 		assert.same({ look = "Raid" }, read.sections["look:LootFeed"])
-		assert.same({ names = { "Raid" }, items = { Raid = { schema = 1, base = "large", values = { maxRows = 12 } } }, taken = { Raid = "Raid" } },
+		assert.same({ names = { "Raid" }, items = { Raid = { schema = 2, base = "large", values = { maxRows = 12 } } }, taken = { Raid = "Raid" } },
 			read.collections.looks)
 		assert.same({ 0, {} }, { read.skipped, read.newer })
 	end)

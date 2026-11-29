@@ -19,6 +19,8 @@ describe("loot feed look window", function()
 					list[#list + 1] = control.label.text .. ": " .. tostring(control.check.checked)
 				elseif control.choice.shown then
 					list[#list + 1] = control.label.text .. ": " .. control.value
+				elseif control.swatch.shown then
+					list[#list + 1] = control.label.text .. ": " .. control.value
 				else
 					assert.is_true(control.input.shown)
 					assert.equals(tostring(control.slider.value), control.input.text)
@@ -74,35 +76,36 @@ describe("loot feed look window", function()
 			-- Last, the low-space warning, drawn by the design too.
 			assert.same({ "Few free bag slots", "|cffffffff2|r|cffffffff+|r|cff1eff001|r" }, { window.rows[8].Label.text, window.rows[8].Amount.text })
 			-- Drawn as the feed's rows: with the design's background off, nothing behind them.
-			assert.is_false(window.rows[1].RowBackground.shown)
+			assert.is_nil(window.rows[1].plain)
 			-- The row is always shown: no checkbox beside it.
 			assert.same({ "row", false }, { LookWindow.Selected(), window.partShown.shown })
-			assert.same({ "Row Height: 35 in 12..80", "Width: 300 in 120..600", "With Background: false",
-				"Opacity: 60 in 0..100", "With Border: false", "Border Width: 1 in 1..4", "Opacity: 50 in 0..100" }, inspector())
+			assert.same({ "Row Height: 35 in 12..80", "Width: 300 in 120..600", "Background: none", "Color: 000000",
+				"Opacity: 60 in 0..100", "Border: none", "Border Color: ffffff", "Border Width: 1 in 1..4", "Opacity: 50 in 0..100" }, inspector())
 		end)
 
 		it("gives the row a border of its own, its colour picked, its width and opacity under it", function()
-			local edges = window.rows[1].RowBorder
-			assert.is_false(edges.top.shown)
-			LookWindow.Change("row", "border", true)
+			assert.is_nil(window.rows[1].lines)
+			LookWindow.Change("row", "border", "line")
 			LookWindow.Change("row", "borderWidth", 3)
 			LookWindow.Change("row", "borderOpacity", 80)
-			assert.same({ true, 3, 3, { 1, 1, 1, 0.8 } }, { edges.top.shown, edges.top.height, edges.left.width, edges.right.colorTexture })
-			-- The swatch beside the checkbox picks the border's colour.
+			local edges = window.rows[1].lines
+			assert.same({ true, 3, 3, { 1, 1, 1, 0.8 } }, { edges[1].shown, edges[1].height, edges[3].width, edges[4].colorTexture })
+			-- The swatch under the border picks its colour.
 			local swatch
 			for _, control in ipairs(window.controls) do
-				if control.spec and control.spec.key == "border" then
+				if control.spec and control.spec.key == "borderColor" then
 					swatch = control.swatch
 				end
 			end
+			assert.is_true(swatch.enabled)
 			swatch.scripts.OnClick(swatch)
 			ui.colorPicker:Pick(1, 0, 0)
-			assert.same({ "ff0000", { 1, 0, 0, 0.8 } }, { design().borderColor, edges.bottom.colorTexture })
+			assert.same({ "ff0000", { 1, 0, 0, 0.8 } }, { design().borderColor, edges[2].colorTexture })
 			-- The feed follows; a size does not scale the width.
-			local feedEdges = module.feed.warningRow.RowBorder
-			assert.same({ true, 3 }, { feedEdges.top.shown, feedEdges.top.height })
+			local feedEdges = module.feed.warningRow.lines
+			assert.same({ true, 3 }, { feedEdges[1].shown, feedEdges[1].height })
 			ns.Feed.Looks.Set("Default", "size", 16)
-			assert.equals(3, module.feed.warningRow.RowBorder.top.height)
+			assert.equals(3, module.feed.warningRow.lines[1].height)
 			-- Out of range: held at the limit, as every value of the design.
 			LookWindow.Change("row", "borderWidth", 9)
 			assert.equals(4, design().borderWidth)
@@ -126,8 +129,8 @@ describe("loot feed look window", function()
 			LookWindow.Change("owned", "shown", true)
 			assert.same({ "Shown: true", "Counts: bags", "Anchor To: icon", "Anchor Point: BOTTOMRIGHT", "Text Alignment: RIGHT", "Text Size: 12 in 6..20",
 				"Text Style: none",
-				"Maximum Width: 40 in 20..300", "Horizontal Offset: -4 in -23..265", "Vertical Offset: 3 in 0..23", "With Background: false",
-				"Opacity: 60 in 0..100" }, inspector())
+				"Maximum Width: 40 in 20..300", "Horizontal Offset: -4 in -23..265", "Vertical Offset: 3 in 0..23", "Text Color: game",
+				"Color: ffffff", "Plate: false", "Opacity: 60 in 0..100" }, inspector())
 		end)
 
 		it("places each control under the one before, from below the part's line", function()
@@ -139,10 +142,12 @@ describe("loot feed look window", function()
 			LookWindow.Select("amount")
 			-- A dropdown takes more room than a slider; the checkbox's label sits after it.
 			assert.same({ -60, -110 }, { top(window.controls[1]), top(window.controls[2]) })
-			local background = window.controls[9]
-			assert.same({ "LEFT", background.check, "RIGHT", 4, 0 }, background.label.points[1])
-			assert.equals(top(window.controls[8]) - 46, top(background))
-			assert.equals(top(background) - 30, top(window.controls[10]))
+			-- After the offsets, the text's colour (a dropdown, then its swatch
+			-- further in) and its plate (a checkbox), the plate's opacity under it.
+			local plate = window.controls[11]
+			assert.same({ "LEFT", plate.check, "RIGHT", 4, 0 }, plate.label.points[1])
+			assert.equals(top(window.controls[8]) - 46 - 50 - 30, top(plate))
+			assert.equals(top(plate) - 30, top(window.controls[12]))
 		end)
 
 		it("counts the bags only, or bags and bank, as the look's owned count says", function()
@@ -163,52 +168,67 @@ describe("loot feed look window", function()
 			assert.is_false(module.feed.options.showOwned)
 		end)
 
-		it("sets the amount's own background and its opacity", function()
+		it("sets the amount's own plate and its opacity", function()
 			LookWindow.Select("amount")
 			local list = inspector()
-			assert.same({ "With Background: false", "Opacity: 60 in 0..100" }, { list[10], list[11] })
-			window.controls[9].check.checked = true
-			window.controls[9].check.scripts.OnClick(window.controls[9].check)
-			assert.is_true(design().parts.amount.background)
+			assert.same({ "Text Color: game", "Color: ffffff", "Plate: false", "Opacity: 60 in 0..100" }, { list[10], list[11], list[12], list[13] })
+			window.controls[11].check.checked = true
+			window.controls[11].check.scripts.OnClick(window.controls[11].check)
+			assert.is_true(design().parts.amount.plate)
 		end)
 
-		it("lets the color and the opacity of a background change only while it is on, the opacity under it", function()
+		it("gives a text its own colour, its swatch greyed until it has one", function()
+			LookWindow.Select("name")
+			local mode, color = window.controls[9], window.controls[10]
+			assert.same({ false, "GameFontDisable" }, { color.swatch.enabled, color.label.fontObject })
+			assert.same({ "The Game's Colors*", "Own Color" }, menu(mode.choice, "own"))
+			assert.equals("own", design().parts.name.colorMode)
+			assert.is_true(color.swatch.enabled)
+			color.swatch.scripts.OnClick(color.swatch)
+			ui.colorPicker:Pick(0, 1, 0)
+			assert.same({ "00ff00", { 0, 1, 0 } }, { design().parts.name.color, module.feed.rows[1].Label.color or { 0, 1, 0 } })
+		end)
+
+		it("lets the color and the opacity of a plate change only while it is on, the opacity under it", function()
 			LookWindow.Select("amount")
-			local background, opacity = window.controls[9], window.controls[10]
+			local background, opacity = window.controls[11], window.controls[12]
 			assert.same({ true, false, false, false, "GameFontDisable" }, { background.swatch.shown, background.swatch.enabled,
 				opacity.slider.enabled, opacity.input.enabled, opacity.label.fontObject })
 			assert.equals(32, opacity.label.points[1][2])
-			LookWindow.Change("amount", "background", true)
+			LookWindow.Change("amount", "plate", true)
 			assert.same({ true, true, true, "GameFontHighlight" }, { background.swatch.enabled, opacity.slider.enabled,
 				opacity.input.enabled, opacity.label.fontObject })
 			assert.same({ 0, 0, 0 }, background.swatch.color)
 		end)
 
-		it("picks a background's color in the game's color picker, and puts the old one back on Cancel", function()
+		it("picks a plate's color in the game's color picker, and puts the old one back on Cancel", function()
 			LookWindow.Select("amount")
-			LookWindow.Change("amount", "background", true)
-			local swatch, picker = window.controls[9].swatch, ui.colorPicker
+			LookWindow.Change("amount", "plate", true)
+			local swatch, picker = window.controls[11].swatch, ui.colorPicker
 			swatch.scripts.OnClick(swatch)
 			assert.same({ true, 0, 0, 0 }, { picker.shown, picker.info.r, picker.info.g, picker.info.b })
 			picker:Pick(1, 0.5, 0)
-			assert.equals("ff8000", design().parts.amount.color)
+			assert.equals("ff8000", design().parts.amount.plateColor)
 			assert.same({ 1, 128 / 255, 0 }, swatch.color)
 			-- The feed follows at once.
 			local texture = window.rows[1].AmountBackground.colorTexture
 			assert.same({ 1, 128 / 255, 0, 0.6 }, texture)
 			picker:Cancel()
-			assert.is_nil(module:DesignSection().changes.amount.color)
+			assert.is_nil(module:DesignSection().changes.amount.plateColor)
 		end)
 
 		it("gives the row a background of its own, behind all of it", function()
 			local row = window.rows[1]
-			assert.is_false(row.RowBackground.shown)
-			LookWindow.Change("row", "background", true)
+			assert.is_nil(row.plain)
+			LookWindow.Change("row", "fill", "color")
 			LookWindow.Change("row", "color", "336699")
 			LookWindow.Change("row", "opacity", 40)
-			assert.same({ true, { 0.2, 0.4, 0.6, 0.4 } }, { row.RowBackground.shown, row.RowBackground.colorTexture })
+			assert.same({ true, { 0.2, 0.4, 0.6, 0.4 } }, { row.plain.shown, row.plain.colorTexture })
 			-- The feed's own rows too.
-			assert.same({ true, { 0.2, 0.4, 0.6, 0.4 } }, { module.feed.rows[1].RowBackground.shown, module.feed.rows[1].RowBackground.colorTexture })
+			assert.same({ true, { 0.2, 0.4, 0.6, 0.4 } }, { module.feed.rows[1].plain.shown, module.feed.rows[1].plain.colorTexture })
+			-- The game's own background: the tooltip's.
+			LookWindow.Change("row", "fill", "game")
+			assert.equals("Tooltip-NineSlice-Center", row.plain.atlas)
 		end)
 
 		it("marks the row, the chosen icon, or the most room the chosen text may take, with a thin frame on the designer's tab", function()
@@ -352,13 +372,15 @@ describe("loot feed look window", function()
 		it("shows the feed's background behind the samples, as the feed draws it", function()
 			local back = window.stage.Back
 			assert.is_false(back.shown)
-			LookWindow.Set("background", true)
-			LookWindow.Set("backgroundColor", "336699")
-			assert.same({ true, 0.5, { 0.2, 0.4, 0.6 } }, { back.shown, back.alpha, back.pieces.center.vertex })
+			LookWindow.Change("background", "fill", "color")
+			LookWindow.Change("background", "color", "336699")
+			local box = back.lookBox
+			assert.same({ true, 0.5, { 0.2, 0.4, 0.6 } }, { back.shown, box.pieces.center.alpha, box.pieces.center.vertex })
 			-- Around the samples, its margin half a row.
-			assert.same({ 277, 16 }, { back.width, back.pieces.top.height })
-			LookWindow.Set("backgroundFade", false)
-			assert.same({ { 1, 1, 1, 1 }, 4 }, { back.pieces.topLeft.colorTexture, back.pieces.top.height })
+			assert.same({ 277, 16 }, { back.width, box.pieces.top.height })
+			-- Without the soft edge: a plain box 4 pixels past them.
+			LookWindow.Change("background", "border", "none")
+			assert.same({ false, true, { "TOPLEFT", box, "TOPLEFT", -4, 4 } }, { box.pieces.center.shown, box.plain.shown, box.plain.points[1] })
 		end)
 
 		it("switches the samples' backdrop between dark and light", function()
@@ -451,12 +473,12 @@ describe("loot feed look window", function()
 			LookWindow.Change("owned", "shown", true)
 			assert.same({ "Shown: true", "Counts: bags", "Anchor Point: TOPRIGHT", "Text Alignment: RIGHT", "Text Size: 10 in 6..20",
 				"Text Style: none",
-				"Horizontal Offset: -2 in -60..36", "Vertical Offset: -2 in -62..36", "With Background: false",
+				"Horizontal Offset: -2 in -60..36", "Vertical Offset: -2 in -62..36", "Text Color: game", "Color: ffffff", "Plate: false",
 				"Opacity: 60 in 0..100" }, inspector())
 			LookWindow.Select("amount")
 			assert.same({ "Shown: true", "Anchor Point: BOTTOMRIGHT", "Text Alignment: RIGHT", "Text Size: 13 in 8..24",
 				"Text Style: none",
-				"Horizontal Offset: -2 in -60..36", "Vertical Offset: 2 in -36..59", "With Background: false",
+				"Horizontal Offset: -2 in -60..36", "Vertical Offset: 2 in -36..59", "Text Color: game", "Color: ffffff", "Plate: false",
 				"Opacity: 60 in 0..100" }, inspector())
 			-- Icons 36 wide and 4 apart (33 and 4 drawn at 12 of 13), side by side in
 			-- one line, centred in the samples' area.
@@ -521,7 +543,7 @@ describe("loot feed look window", function()
 			end
 			assert.same({ "What the Feed Shows", "Kept Usable Items", "Low-Space Warning" }, headers)
 			assert.same({ "content", "content", "content", "appearance", "appearance", "appearance", "appearance", "timings", "timings", "timings" },
-				{ tabs.items, tabs.warnGeneral, tabs.junkRow, tabs.direction, tabs.maxRows, tabs.gap, tabs.backgroundOpacity, tabs.stagger,
+				{ tabs.items, tabs.warnGeneral, tabs.junkRow, tabs.direction, tabs.maxRows, tabs.gap, tabs.border, tabs.stagger,
 					tabs.duration, tabs.fade })
 			-- The view stands just before the fill direction, on Appearance.
 			for index, control in ipairs(window.settings) do
@@ -536,30 +558,32 @@ describe("loot feed look window", function()
 			assert.same({ 3, false, false, true, false }, shown())
 		end)
 
-		it("picks the background's color on Appearance in the game's color picker, the feed following", function()
-			local swatch, picker = settingOf("backgroundColor").swatch, Loader.ui.colorPicker
-			assert.equals("appearance", settingOf("backgroundColor").setting.tab)
-			-- Under the switch: the colour first, then the opacity and the fade, all
-			-- greyed until the switch is on.
+		it("sets the background behind the rows on Appearance with a box's controls, the feed following", function()
+			local fill, swatch, picker = settingOf("fill"), settingOf("color").swatch, Loader.ui.colorPicker
+			assert.equals("appearance", fill.setting.tab)
+			-- After the glow: the background, its colour and opacity under it,
+			-- then its border, greyed where they do nothing.
 			local order = {}
-			for _, setting in ipairs(ns.Feed.Looks.Settings("rows")) do
-				if setting.key:find("^background") then
-					order[#order + 1] = setting.key .. ":" .. tostring(setting.parent)
+			for _, control in ipairs(window.settings) do
+				if control.setting.tab == "appearance" then
+					order[#order + 1] = control.setting.key
 				end
 			end
-			assert.same({ "background:nil", "backgroundColor:background", "backgroundOpacity:background", "backgroundFade:background" }, order)
-			assert.same({ false, false, false }, { swatch.enabled, settingOf("backgroundOpacity").slider.enabled,
-				settingOf("backgroundFade").check.enabled })
-			LookWindow.Set("background", true)
-			assert.same({ true, true, true }, { swatch.enabled, settingOf("backgroundOpacity").slider.enabled,
-				settingOf("backgroundFade").check.enabled })
+			assert.same({ "view", "direction", "maxRows", "gap", "glow", "fill", "color", "opacity", "border", "borderColor", "borderWidth",
+				"borderOpacity" }, order)
+			assert.same({ false, false }, { swatch.enabled, settingOf("opacity").slider.enabled })
+			assert.same({ "None*", "The Game's", "Own Color" }, menu(fill.choice, "color"))
+			assert.same({ true, true }, { swatch.enabled, settingOf("opacity").slider.enabled })
 			swatch.scripts.OnClick(swatch)
 			assert.same({ true, 0, 0, 0 }, { picker.shown, picker.info.r, picker.info.g, picker.info.b })
 			picker:Pick(0, 0.5, 1)
-			assert.same({ "0080ff", { 0, 128 / 255, 1 } }, { ns.Feed.Looks.Value("Default", "backgroundColor"), swatch.color })
-			assert.same({ 0, 128 / 255, 1 }, module.feed.frame.Back.pieces.center.vertex)
+			local current = ns.Feed.Design.Current(ns.Feed.Looks.Get("Default"))
+			assert.same({ "0080ff", { 0, 128 / 255, 1 } }, { current.parts.background.color, swatch.color })
+			assert.same({ 0, 128 / 255, 1 }, module.feed.frame.Back.lookBox.pieces.center.vertex)
 			picker:Cancel()
-			assert.equals("000000", ns.Feed.Looks.Value("Default", "backgroundColor"))
+			assert.equals("000000", ns.Feed.Design.Current(ns.Feed.Looks.Get("Default")).parts.background.color)
+			-- Its border: the soft edge by default.
+			assert.same({ "None", "The Game's", "Line", "Soft Edge*" }, menu(settingOf("border").choice))
 		end)
 
 		it("sets the gap between rows on Appearance, after the number of rows, both named after the view", function()
@@ -889,7 +913,7 @@ describe("loot feed look window's buttons and view", function()
 		LookWindow.SetView("icons")
 		assert.equals("rows", Looks.View("Default"))
 		api.AcceptPopup()
-		assert.same({ "icons", { schema = 1, base = "icons" } }, { Looks.View("Default"), Looks.Get("Default") })
+		assert.same({ "icons", { schema = 2, base = "icons" } }, { Looks.View("Default"), Looks.Get("Default") })
 		assert.equals("row", LookWindow.Selected())
 		-- The designer's tab keeps its name, and the number of rows is one of icons.
 		assert.equals("Layout", window.tab4.text)

@@ -97,7 +97,86 @@ Migrations.account = {
 			end
 		end
 	end,
+	-- 5 (1.0): the loot feed's looks take the parts every look is made of
+	-- (Migrations.FeedLookToParts): the same keys for a box and a text in
+	-- every look, and the background behind the rows a part of the design.
+	function(db)
+		local sections = type(db.sections) == "table" and db.sections or {}
+		for _, look in pairs(type(sections.feedLooks) == "table" and sections.feedLooks or {}) do
+			if type(look) == "table" then
+				Migrations.FeedLookToParts(look)
+			end
+		end
+	end,
 }
+
+-- A text's keys of 0.5.9 to 0.7 and the look part's.
+local TEXT_KEYS = { fontSize = "size", background = "plate", color = "plateColor", opacity = "plateOpacity" }
+local TEXT_PARTS = { name = true, amount = true, owned = true }
+-- The background's settings of a look of 0.5.9 to 0.7, its values, and the
+-- box's defaults then.
+local OLD_BACKGROUND = { background = false, backgroundColor = "000000", backgroundOpacity = 50, backgroundFade = true }
+
+-- A feed look of the design's schema 1 ({ schema, base, changes, values }),
+-- in place, as the design's schema 2 keeps it: each text's size, its
+-- background as a plate; the row's background and border as a box's fill
+-- and border; the look's background (its values) as the design's part
+-- "background", a box fading out past the rows unless it did not. Only what
+-- differs from schema 2's defaults is kept, as a design keeps only its
+-- changes. A look of another schema is left alone.
+function Migrations.FeedLookToParts(look)
+	if look.schema ~= nil and look.schema ~= 1 then
+		return look
+	end
+	local changes = type(look.changes) == "table" and look.changes or {}
+	for part in pairs(TEXT_PARTS) do
+		local own = type(changes[part]) == "table" and changes[part] or nil
+		if own then
+			local moved = {}
+			for key, value in pairs(own) do
+				moved[TEXT_KEYS[key] or key] = value
+			end
+			changes[part] = moved
+		end
+	end
+	local row = type(changes.row) == "table" and changes.row or nil
+	if row then
+		if row.background ~= nil then
+			row.fill = row.background == true and "color" or nil
+			row.background = nil
+		end
+		if row.border ~= nil then
+			row.border = row.border == true and "line" or nil
+		end
+		changes.row = next(row) and row or nil
+	end
+	local values = type(look.values) == "table" and look.values or nil
+	if values then
+		local background = {}
+		if values.background == true then
+			background.fill = "color"
+		end
+		if type(values.backgroundColor) == "string" and values.backgroundColor ~= OLD_BACKGROUND.backgroundColor then
+			background.color = values.backgroundColor
+		end
+		if type(values.backgroundOpacity) == "number" and values.backgroundOpacity ~= OLD_BACKGROUND.backgroundOpacity then
+			background.opacity = values.backgroundOpacity
+		end
+		if values.backgroundFade == false then
+			background.border = "none"
+		end
+		for key in pairs(OLD_BACKGROUND) do
+			values[key] = nil
+		end
+		if next(background) then
+			changes.background = background
+		end
+		look.values = next(values) and values or nil
+	end
+	look.changes = next(changes) and changes or nil
+	look.schema = 2
+	return look
+end
 
 -- Junk's settings as 0.4 saved them in a profile or a text, as they are from
 -- 0.4.5 on, keeping what 0.4 did where the defaults changed: selling at

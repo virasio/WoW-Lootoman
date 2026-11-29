@@ -42,7 +42,7 @@ describe("saved data of version 0.1", function()
 		assert.equals("Raid rows", Looks.Current())
 		local design = Design.Current(Looks.Get("Raid rows"))
 		-- Its size of 13 is folded into the design: the name's 14 is 15 drawn at 12.
-		assert.same({ 80, 15, true, "all" }, { design.parts.icon.size, design.parts.name.fontSize, design.parts.owned.shown, design.parts.owned.count })
+		assert.same({ 80, 15, true, "all" }, { design.parts.icon.size, design.parts.name.size, design.parts.owned.shown, design.parts.owned.count })
 		-- The other profile's settings went into Default, as 0.4 showed them.
 		ns.Profiles.Switch("Default")
 		assert.same({ 5, true }, { ns.Modules:Get("LootFeed"):Get("maxRows"), ns.Modules:Get("LootFeed"):Get("xp") })

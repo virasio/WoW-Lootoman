@@ -75,18 +75,52 @@ local POINT_NAMES = {
 }
 local ALIGN_NAMES = { LEFT = L["Left"], RIGHT = L["Right"] }
 local COUNT_NAMES = { all = L["Bags and bank"], bags = L["Bags only"] }
-local STYLE_NAMES = { none = L["None"], shadow = L["Shadow"], outline = L["Outline"], thick = L["Thick outline"] }
+
+-- What greys what: the look parts' own rules (Core/LookParts.lua), with a
+-- part's values.
+local LookParts = ns.LookParts
+local function activeIn(spec, key)
+	return function(values)
+		return LookParts.Active(spec, values, key)
+	end
+end
+
+-- A text's colour and plate, as every look's texts have them: the colour the
+-- feed gives it or its own (with its swatch), and a plate with its colour's
+-- swatch and, under it, its opacity.
+local TEXT_LOOK = {
+	{ key = "colorMode", label = L["Text Color"] },
+	{ key = "color", label = L["Color"], active = activeIn(Design.TEXT, "color"), sub = true },
+	{ key = "plate", label = L["Plate"], colorKey = "plateColor" },
+	{ key = "plateOpacity", label = L["Opacity"], active = activeIn(Design.TEXT, "plateOpacity"), sub = true },
+}
 
 -- Whether a part is shown is the checkbox beside the part's name, above these.
 local TEXT_CONTROLS = {
 	{ key = "anchor", label = L["Anchor To"] },
 	{ key = "point", label = L["Anchor Point"] },
 	{ key = "align", label = L["Text Alignment"] },
-	{ key = "fontSize", label = L["Text Size"] },
+	{ key = "size", label = L["Text Size"] },
 	{ key = "style", label = L["Text Style"] },
 	{ key = "width", label = L["Maximum Width"] },
 	{ key = "x", label = L["Horizontal Offset"] },
 	{ key = "y", label = L["Vertical Offset"] },
+}
+for _, control in ipairs(TEXT_LOOK) do
+	TEXT_CONTROLS[#TEXT_CONTROLS + 1] = control
+end
+
+-- The row's box, as every look's boxes are: its background (none, the
+-- game's, or its own colour with its swatch and its opacity), then its border
+-- (none, the game's, or a line with its colour, width and opacity).
+local ROW_BOX = {
+	{ key = "fill", label = L["Background"] },
+	{ key = "color", label = L["Color"], active = activeIn(Design.ROW_BOX, "color"), sub = true },
+	{ key = "opacity", label = L["Opacity"], active = activeIn(Design.ROW_BOX, "opacity"), sub = true },
+	{ key = "border", label = L["Border"] },
+	{ key = "borderColor", label = L["Border Color"], active = activeIn(Design.ROW_BOX, "borderColor"), sub = true },
+	{ key = "borderWidth", label = L["Border Width"], active = activeIn(Design.ROW_BOX, "borderWidth"), sub = true },
+	{ key = "borderOpacity", label = L["Opacity"], active = activeIn(Design.ROW_BOX, "borderOpacity"), sub = true },
 }
 
 -- What the inspector shows for each part, in order.
@@ -104,39 +138,18 @@ local CONTROLS = {
 		{ key = "qualityBorder", label = L["Quality Border"] },
 	},
 	name = TEXT_CONTROLS,
-	amount = {},
+	amount = TEXT_CONTROLS,
 	owned = {},
 }
--- The row, the amount and the owned count also have a background of their
--- own: a checkbox with the color's swatch beside it, and under it the
--- opacity, which can be changed only while the background is on. The owned
--- count also says what it counts.
-local BACKGROUND = {
-	{ key = "background", label = L["With Background"] },
-	{ key = "opacity", label = L["Opacity"], parent = "background" },
-}
--- The row's border, under its background: a checkbox with its colour's
--- swatch, and under it the width and the opacity.
-local BORDER = {
-	{ key = "border", label = L["With Border"], colorKey = "borderColor" },
-	{ key = "borderWidth", label = L["Border Width"], parent = "border" },
-	{ key = "borderOpacity", label = L["Opacity"], parent = "border" },
-}
-local COUNTS = { key = "count", label = L["Counts"] }
-for _, part in ipairs({ "amount", "owned" }) do
-	for index, control in ipairs(TEXT_CONTROLS) do
-		CONTROLS[part][index] = control
-	end
-end
-for _, part in ipairs({ "row", "amount", "owned" }) do
-	for _, control in ipairs(BACKGROUND) do
-		table.insert(CONTROLS[part], control)
-	end
-end
-for _, control in ipairs(BORDER) do
+for _, control in ipairs(ROW_BOX) do
 	table.insert(CONTROLS.row, control)
 end
-table.insert(CONTROLS.owned, 1, COUNTS)
+-- The owned count also says what it counts.
+local COUNTS = { key = "count", label = L["Counts"] }
+CONTROLS.owned[1] = COUNTS
+for _, control in ipairs(TEXT_CONTROLS) do
+	CONTROLS.owned[#CONTROLS.owned + 1] = control
+end
 -- An Icons layout's parts and controls: the rest of it is fixed (Design.lua).
 -- The amount and the owned count sit on the icon, each set alike. The row is
 -- the icon, so it also offers the icon's border (a control may name the part
@@ -145,13 +158,14 @@ local ICON_PARTS = { "row", "amount", "owned" }
 local ON_THE_ICON = {
 	{ key = "point", label = L["Anchor Point"] },
 	{ key = "align", label = L["Text Alignment"] },
-	{ key = "fontSize", label = L["Text Size"] },
+	{ key = "size", label = L["Text Size"] },
 	{ key = "style", label = L["Text Style"] },
 	{ key = "x", label = L["Horizontal Offset"] },
 	{ key = "y", label = L["Vertical Offset"] },
-	BACKGROUND[1],
-	BACKGROUND[2],
 }
+for _, control in ipairs(TEXT_LOOK) do
+	ON_THE_ICON[#ON_THE_ICON + 1] = control
+end
 local ICON_CONTROLS = {
 	row = {
 		{ key = "height", label = L["Icon Size"] },
@@ -163,12 +177,16 @@ local ICON_CONTROLS = {
 for _, control in ipairs(ON_THE_ICON) do
 	table.insert(ICON_CONTROLS.owned, control)
 end
--- A checkbox for a switch (with a color swatch for a background), a dropdown
--- for a choice, else a slider with a field.
-local KINDS = { shown = "check", qualityBorder = "check", background = "background", border = "background", anchor = "choice",
-	point = "choice", align = "choice", count = "choice", style = "choice" }
+-- A checkbox for a switch (with a color swatch for a plate), a swatch for a
+-- colour, a dropdown for a choice, else a slider with a field.
+local KINDS = { shown = "check", qualityBorder = "check", plate = "background", anchor = "choice", point = "choice",
+	align = "choice", count = "choice", style = "choice", colorMode = "choice", fill = "choice", border = "choice",
+	color = "color", borderColor = "color" }
 local CONTROL_COUNT = 0
 for _, list in pairs(CONTROLS) do
+	CONTROL_COUNT = math.max(CONTROL_COUNT, #list)
+end
+for _, list in pairs(ICON_CONTROLS) do
 	CONTROL_COUNT = math.max(CONTROL_COUNT, #list)
 end
 
@@ -221,9 +239,13 @@ local function choices(key, design, part)
 		for _, count in ipairs(Design.COUNTS) do
 			list[#list + 1] = { count, COUNT_NAMES[count] }
 		end
-	elseif key == "style" then
-		for _, style in ipairs(Design.STYLES) do
-			list[#list + 1] = { style, STYLE_NAMES[style] }
+	elseif key == "style" or key == "colorMode" or key == "fill" or key == "border" then
+		-- A look part's own choices, as every look window names them.
+		local spec = part == "row" and Design.ROW_BOX or Design.TEXT
+		for _, setting in ipairs(ns.LookControls.Settings(spec)) do
+			if setting.key == key then
+				return setting.choices
+			end
 		end
 	else
 		for _, align in ipairs(Design.ALIGNS) do
@@ -301,14 +323,11 @@ local function refreshFeed()
 	local originY = blockHeight + 2 * margin <= stageHeight and math.floor((stageHeight - blockHeight) / 2 + 0.5) or margin
 	-- The feed's background behind them, as the feed draws it.
 	local back = window.stage.Back
-	local opacity = Looks.Value(edited, "background") and Looks.Value(edited, "backgroundOpacity") / 100 or 0
-	local fade = Looks.Value(edited, "backgroundFade")
-	Frames.StyleBackground(back, Frames.BackgroundMargin(layout, fade), { Design.RGB(Looks.Value(edited, "backgroundColor")) }, opacity,
-		fade)
+	Frames.StyleBackground(back, layout)
 	back:ClearAllPoints()
 	back:SetPoint("TOPLEFT", window.stage, "TOPLEFT", originX, -originY)
 	back:SetSize(blockWidth, blockHeight)
-	back:SetShown(opacity > 0)
+	back:SetShown(layout.parts.background.fill ~= "none")
 	local left, top = 0, 0
 	for index, rowFrame in ipairs(window.rows) do
 		Frames.ApplyLayout(rowFrame, layout)
@@ -418,10 +437,11 @@ function LookWindow.Apply()
 end
 
 -- The inspector's controls, placed from the top under the part's line: a
--- checkbox with its label after it (and a background's color swatch after
--- that), or a label over a slider with a field or over a dropdown. A control
--- under another (spec.parent) sits further in.
-local CONTROL_HEIGHT = { check = 30, background = 30, number = 46, choice = 50 }
+-- checkbox with its label after it (and a plate's color swatch after that),
+-- a label with a colour's swatch after it, or a label over a slider with a
+-- field or over a dropdown. A control under another (spec.sub) sits further
+-- in.
+local CONTROL_HEIGHT = { check = 30, background = 30, color = 30, number = 46, choice = 50 }
 LookWindow.CONTROLS_TOP = -60
 local CONTROL_INDENT = 20
 
@@ -431,6 +451,10 @@ local function place(control, kind, y, x)
 		control.check:ClearAllPoints()
 		control.check:SetPoint("TOPLEFT", x + 8, y)
 		control.label:SetPoint("LEFT", control.check, "RIGHT", 4, 0)
+		control.swatch:ClearAllPoints()
+		control.swatch:SetPoint("LEFT", control.label, "RIGHT", 10, 0)
+	elseif kind == "color" then
+		control.label:SetPoint("TOPLEFT", x + 12, y - 6)
 		control.swatch:ClearAllPoints()
 		control.swatch:SetPoint("LEFT", control.label, "RIGHT", 10, 0)
 	else
@@ -495,25 +519,25 @@ function LookWindow.UpdateInspector()
 		control.choices = kind == "choice" and choices(spec.key, design, part) or nil
 		control.label:SetShown(spec ~= nil)
 		control.check:SetShown(kind == "check" or kind == "background")
-		control.swatch:SetShown(kind == "background")
+		control.swatch:SetShown(kind == "background" or kind == "color")
 		control.slider:SetShown(kind == "number")
 		control.input:SetShown(kind == "number")
 		control.choice:SetShown(kind == "choice")
-		-- Under another control: only while that one is on.
-		local enabled = not (spec and spec.parent) or partValues[spec.parent] == true
+		-- Greyed where it does nothing with the part's other values.
+		local enabled = not (spec and spec.active) or spec.active(partValues)
 		if spec then
 			control.label:SetText(spec.label)
 			control.label:SetFontObject(enabled and "GameFontHighlight" or "GameFontDisable")
-			place(control, kind, y, spec.parent and CONTROL_INDENT or 0)
+			place(control, kind, y, spec.sub and CONTROL_INDENT or 0)
 			y = y - CONTROL_HEIGHT[kind]
 		end
 		if kind == "check" or kind == "background" then
 			control.check:SetChecked(control.value)
 		end
-		if kind == "background" then
-			-- The color can be picked only while the background is on.
-			local on = control.value == true and ColorPickerFrame ~= nil
-			control.swatch:SetColorRGB(Design.RGB(partValues[spec.colorKey or "color"]))
+		if kind == "background" or kind == "color" then
+			-- A plate's color can be picked only while the plate is on.
+			local on = (kind == "color" and enabled or control.value == true) and ColorPickerFrame ~= nil
+			control.swatch:SetColorRGB(Design.RGB(partValues[kind == "color" and spec.key or spec.colorKey]))
 			control.swatch:SetEnabled(on)
 			control.swatch:SetAlpha(on and 1 or 0.4)
 		elseif kind == "number" then
@@ -632,7 +656,8 @@ local function createControl(parent)
 	-- the color picker.
 	control.swatch = CreateFrame("Button", nil, parent, "ColorSwatchTemplate")
 	control.swatch:SetScript("OnClick", function()
-		LookWindow.PickColor(control.part, control.spec and control.spec.colorKey)
+		local spec = control.spec
+		LookWindow.PickColor(control.part, spec and (control.kind == "color" and spec.key or spec.colorKey))
 	end)
 
 	control.slider = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
@@ -726,6 +751,21 @@ local GAP_SETTING = {
 	end,
 }
 
+-- The background behind all the rows, a box of the design's: on Appearance,
+-- after the glow, with the same controls as every look's boxes.
+local BACKGROUND_SETTINGS = {}
+for _, setting in ipairs(ns.LookControls.Settings(Design.BACKGROUND_BOX)) do
+	local key = setting.key
+	setting.tab = "appearance"
+	setting.get = function()
+		return Design.Current(section()).parts.background[key]
+	end
+	setting.set = function(value)
+		LookWindow.Change("background", key, value)
+	end
+	BACKGROUND_SETTINGS[#BACKGROUND_SETTINGS + 1] = setting
+end
+
 -- A setting's label now: the window's own settings say it by a function; the
 -- look's are made once, so their label is the one the look's view gives
 -- (Looks.Setting: "Number of Icons" for a look of icons).
@@ -742,7 +782,7 @@ local NOTE_WIDTH = LookWindow.PANEL_WIDTH - 48
 
 local function createSetting(parent, setting, y)
 	local control = { setting = setting }
-	local x = setting.parent and INDENT or 0
+	local x = (setting.parent or setting.sub) and INDENT or 0
 	if setting.kind == "header" then
 		control.text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 		control.text:SetPoint("TOPLEFT", x, y - 6)
@@ -770,9 +810,13 @@ local function createSetting(parent, setting, y)
 			if not ColorPickerFrame then
 				return
 			end
-			local r, g, b = Design.RGB(Looks.Value(shell.edited, setting.key))
+			local r, g, b = Design.RGB(setting.get and setting.get() or Looks.Value(shell.edited, setting.key))
 			local function save(red, green, blue)
-				LookWindow.Set(setting.key, Design.Hex(red, green, blue))
+				if setting.set then
+					setting.set(Design.Hex(red, green, blue))
+				else
+					LookWindow.Set(setting.key, Design.Hex(red, green, blue))
+				end
 			end
 			ColorPickerFrame:SetupColorPickerAndShow({
 				r = r,
@@ -873,7 +917,8 @@ local function createSetting(parent, setting, y)
 	control.update = function(view)
 		control.label:SetText(labelOf(setting, view))
 		local value = setting.get and setting.get() or Looks.Value(shell.edited, setting.key)
-		local enabled = not setting.parent or Looks.Value(shell.edited, setting.parent) == true
+		local enabled = (not setting.parent or Looks.Value(shell.edited, setting.parent) == true)
+			and (not setting.active or setting.active(Design.Current(section()).parts.background))
 		control.label:SetFontObject(enabled and "GameFontHighlight" or "GameFontDisable")
 		if control.check then
 			control.check:SetChecked(value)
@@ -920,6 +965,11 @@ local function buildSettingsTab(tab, which, controls)
 			if setting.key == "maxRows" then
 				controls[#controls + 1] = createSetting(content, GAP_SETTING, y)
 				y = y - SETTING_HEIGHT.slider
+			elseif setting.key == "glow" then
+				for _, background in ipairs(BACKGROUND_SETTINGS) do
+					controls[#controls + 1] = createSetting(content, background, y)
+					y = y - SETTING_HEIGHT[background.kind]
+				end
 			end
 		end
 	end

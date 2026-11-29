@@ -59,12 +59,6 @@ Looks.DEFAULTS = {
 	fade = 1,
 	-- Seconds between rows coming in, when much is looted at once.
 	stagger = 0.15,
-	-- The background behind the rows: off; its colour, opacity and whether it
-	-- fades out past the rows.
-	background = false,
-	backgroundColor = "000000",
-	backgroundOpacity = 50,
-	backgroundFade = true,
 	glow = true,
 	-- The low-space warning's thresholds: all bags, general bags, the reagent
 	-- bag (off: reagents go into the general bags when their bag is full), and
@@ -175,13 +169,6 @@ function Looks.Settings(view)
 				or L["How many rows are shown at once. When there are more, the oldest ones fade out at once."],
 			min = 3, max = 20, step = 1, format = "%d" },
 		{ kind = "checkbox", key = "glow", label = L["Glow for Rare Items"], tooltip = L["Rare and better items glow in their quality colour."] },
-		{ kind = "checkbox", key = "background", label = L["Background"],
-			tooltip = L["One background behind all the rows, in a colour of your choosing."] },
-		{ kind = "color", key = "backgroundColor", label = L["Color"], parent = "background" },
-		{ kind = "slider", key = "backgroundOpacity", label = L["Opacity"], min = 0, max = 100, step = 5, format = L["%d %%"],
-			parent = "background" },
-		{ kind = "checkbox", key = "backgroundFade", label = L["Fade at the Edges"], parent = "background",
-			tooltip = L["The background reaches past the rows on every side by half a row and fades out there; without this, it ends sharply 4 pixels past them."] },
 	}
 	local timings = {
 		{ kind = "slider", key = "stagger", label = L["Delay Between Rows"],
@@ -370,7 +357,10 @@ function Looks.SetView(name, view)
 	elseif view ~= "rows" and view ~= "icons" then
 		return nil, "view"
 	end
-	look.schema, look.base, look.changes = Design.SCHEMA, view == "icons" and "icons" or "large", nil
+	-- The background behind the rows is the whole feed's, not the view's.
+	local background = type(look.changes) == "table" and look.changes.background or nil
+	look.schema, look.base = Design.SCHEMA, view == "icons" and "icons" or "large"
+	look.changes = background and { background = background } or nil
 	if type(look.values) == "table" then
 		look.values.direction = nil
 		if next(look.values) == nil then
@@ -427,6 +417,17 @@ function Looks.Clean(data)
 	end
 	if type(data.values) == "table" and type(data.values.size) == "number" then
 		ns.Migrations.FoldSize(look, data.values.size)
+	end
+	-- A look of 0.5.9 to 0.7 (its design's schema 1), as the saved data's
+	-- was upgraded: its background settings become the design's part.
+	if look.schema == 1 then
+		local values = {}
+		for key, value in pairs(type(data.values) == "table" and data.values or {}) do
+			values[key] = value
+		end
+		look.values = values
+		ns.Migrations.FeedLookToParts(look)
+		look.values = nil
 	end
 	local view = viewOf(look)
 	if type(data.values) == "table" then
