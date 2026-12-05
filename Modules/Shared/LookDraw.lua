@@ -12,7 +12,7 @@ local LookParts = ns.LookParts
 --     "window") and the tooltip's dark one elsewhere.
 --   border "none"; "game": the game's own edge, the window frame with its
 --     title bar on a window and the tooltip's elsewhere; "line": four thin
---     edges inside the rect, in their colour, width and opacity; "soft": the
+--     edges in their colour, width and opacity; "soft": the
 --     fill reaches past the rect by its margin and fades out there, round at
 --     the corners (nine pieces of one texture of Lootoman's own,
 --     Art/Fade.tga: white, its alpha falling off smoothly from its centre to
@@ -21,7 +21,9 @@ local LookParts = ns.LookParts
 --     fades in black.
 -- options: where ("window" or nil); margin, how far a soft edge reaches
 -- past the rect (default 8); pad, how far a fill without a soft edge reaches
--- past it (default 0); level, the frame level under the holder's content;
+-- past it (default 0), and the line or the tooltip's edge with it: they lie
+-- inside the edge of the fill, so whatever the rect holds stays inside them;
+-- level, the frame level under the holder's content;
 -- nineSlice and flat, a window's own NineSlice and flat background to use
 -- for its game border and its game fill; onHolder,
 -- to draw on the holder itself rather than on a frame behind it (a row,
@@ -136,18 +138,26 @@ local function nineSlice(box, layout)
 	return box.edge
 end
 
--- The four thin edges of a line border, inside the rect.
-local function lineEdges(box)
-	if box.lines then
-		return box.lines
+-- How far each corner lies from the rect's own when it reaches pad past it.
+local OUT = { TOPLEFT = { -1, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { -1, -1 }, BOTTOMRIGHT = { 1, -1 } }
+
+-- The four thin edges of a line border, inside the rect reaching pad past
+-- the holder's.
+local function lineEdges(box, pad)
+	if not box.lines then
+		box.lines = {}
+		for index in ipairs(EDGES) do
+			local edge = box:CreateTexture(nil, "BORDER")
+			edge.horizontal = index <= 2
+			box.lines[index] = edge
+		end
 	end
-	box.lines = {}
 	for index, side in ipairs(EDGES) do
-		local edge = box:CreateTexture(nil, "BORDER")
-		edge:SetPoint(side[1], box, side[1], 0, 0)
-		edge:SetPoint(side[2], box, side[2], 0, 0)
-		edge.horizontal = index <= 2
-		box.lines[index] = edge
+		local edge = box.lines[index]
+		edge:ClearAllPoints()
+		for _, point in ipairs(side) do
+			edge:SetPoint(point, box, point, OUT[point][1] * pad, OUT[point][2] * pad)
+		end
 	end
 	return box.lines
 end
@@ -160,6 +170,7 @@ function LookDraw.Box(holder, part, options)
 	local window = options.where == "window"
 	local soft = part.border == "soft" and part.fill ~= "none"
 	local alpha = part.opacity / 100
+	local pad = options.pad or 0
 	-- The fill.
 	local color = part.fill == "color" and part.color or "000000"
 	if soft then
@@ -182,12 +193,12 @@ function LookDraw.Box(holder, part, options)
 		showPieces(box, false)
 	end
 	if part.fill == "color" and not soft then
-		local plain = plainFill(box, options.pad or 0)
+		local plain = plainFill(box, pad)
 		plain:SetColorTexture(LookParts.RGBA(part.color, part.opacity))
 		plain:SetAlpha(1)
 		plain:Show()
 	elseif part.fill == "game" and not soft and not window then
-		local plain = plainFill(box, options.pad or 0)
+		local plain = plainFill(box, pad)
 		plain:SetAtlas(LookDraw.TOOLTIP_CENTER)
 		plain:SetVertexColor(1, 1, 1)
 		plain:SetAlpha(alpha)
@@ -214,6 +225,9 @@ function LookDraw.Box(holder, part, options)
 			if type(edge.Center) == "table" then
 				edge.Center:Hide()
 			end
+			edge:ClearAllPoints()
+			edge:SetPoint("TOPLEFT", box, "TOPLEFT", -pad, pad)
+			edge:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", pad, -pad)
 		end
 		edge:Show()
 	elseif edge then
@@ -224,7 +238,7 @@ function LookDraw.Box(holder, part, options)
 	end
 	if part.border == "line" then
 		local r, g, b = LookParts.RGBA(part.borderColor)
-		for _, line in ipairs(lineEdges(box)) do
+		for _, line in ipairs(lineEdges(box, pad)) do
 			line:SetColorTexture(r, g, b, part.borderOpacity / 100)
 			if line.horizontal then
 				line:SetHeight(part.borderWidth)

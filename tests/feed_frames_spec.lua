@@ -739,6 +739,29 @@ describe("loot feed frames", function()
 			assert.is_false(back.shown)
 		end)
 
+		it("ends a sharp background past the rows and their icons' borders, its line on the edge of the fill", function()
+			local lined = backed({ border = "line", borderWidth = 2 })
+			feed:SetOptions(options({ layout = lined }))
+			model:Add({ kind = "money", amount = 100 }, 0)
+			feed:Draw(1)
+			local box = feed.frame.Back.lookBox
+			-- An icon's quality border sticks out of an icon at the row's edge.
+			local icon = lined.parts.icon.pixels
+			local stickOut = math.ceil(icon * (Frames.BORDER_SCALE - 1) / 2)
+			assert.is_true(stickOut > 0)
+			local pad = Frames.SOLID_MARGIN + stickOut + 2
+			assert.equals(pad, Frames.BackgroundPad(lined))
+			assert.same({ "TOPLEFT", box, "TOPLEFT", -pad, pad }, box.plain.points[1])
+			assert.same({ "TOPLEFT", box, "TOPLEFT", -pad, pad }, box.lines[1].points[1])
+			assert.same({ "BOTTOMRIGHT", box, "BOTTOMRIGHT", pad, -pad }, box.lines[4].points[2])
+			-- The game's edge in place of the line; no border; no quality border.
+			assert.equals(Frames.SOLID_MARGIN + stickOut + Frames.GAME_EDGE, Frames.BackgroundPad(backed({ border = "game" })))
+			assert.equals(Frames.SOLID_MARGIN + stickOut, Frames.BackgroundPad(backed({ border = "none" })))
+			local plain = backed({ border = "none" })
+			plain.parts.icon.qualityBorder = false
+			assert.equals(Frames.SOLID_MARGIN, Frames.BackgroundPad(plain))
+		end)
+
 		it("shows sample rows in Edit Mode, also with no loot", function()
 			feed:SetPreview(true)
 			assert.is_true(feed.frame.shown)

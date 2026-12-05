@@ -496,9 +496,10 @@ describe("loot feed module", function()
 		assert.same({ ns.LookDraw.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
 		assert.equals(16, box.pieces.top.height)
 		Looks.SetDesign("Default", "background", "border", "none")
-		-- Solid, and only 4 pixels past the rows.
+		-- Solid, and only 4 pixels past the rows and their icons' quality
+		-- borders (4 pixels out of an icon of 32).
 		assert.same({ false, true, { 1, 128 / 255, 0, 0.8 } }, { corner.shown, box.plain.shown, box.plain.colorTexture })
-		assert.same({ "TOPLEFT", box, "TOPLEFT", -4, 4 }, box.plain.points[1])
+		assert.same({ "TOPLEFT", box, "TOPLEFT", -8, 8 }, box.plain.points[1])
 		Looks.SetDesign("Default", "background", "border", "soft")
 		assert.same({ true, false }, { corner.shown, box.plain.shown })
 		assert.equals(3, module.model.options.maxRows)

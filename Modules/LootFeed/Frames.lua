@@ -697,11 +697,14 @@ end
 -- anchor edge to the farthest one, and is the design's part "background", a
 -- box (LookDraw.Box) behind them: with its soft edge it reaches past them on
 -- every side by half a row's height (or of an icon's size), fading out
--- there; a plain one reaches SOLID_MARGIN pixels past them. Its size eases to
--- the rows' in EASE seconds.
+-- there; a plain one ends sharply SOLID_MARGIN pixels past them and their
+-- icons' quality borders, with its line or the game's edge beyond that, on
+-- the edge of the fill. Its size eases to the rows' in EASE seconds.
 Frames.EASE = 0.15
 Frames.FADE_SHARE = 0.5
 Frames.SOLID_MARGIN = 4
+-- How wide the tooltip's edge is: its centre starts this far in.
+Frames.GAME_EDGE = 4
 
 -- How far a soft background reaches past the rows.
 function Frames.BackgroundMargin(layout)
@@ -717,9 +720,26 @@ function Frames.CreateBackground(frame)
 	return back
 end
 
+-- How far a plain background reaches past the rows: past the icons' quality
+-- borders, which stick out of an icon at a row's edge, then SOLID_MARGIN,
+-- then its edge.
+function Frames.BackgroundPad(layout)
+	local parts, pad = layout.parts, Frames.SOLID_MARGIN
+	if parts.icon.shown ~= false and parts.icon.qualityBorder then
+		pad = pad + math.ceil(parts.icon.pixels * (Frames.BORDER_SCALE - 1) / 2)
+	end
+	local background = parts.background
+	if background.border == "line" then
+		pad = pad + background.borderWidth
+	elseif background.border == "game" then
+		pad = pad + Frames.GAME_EDGE
+	end
+	return pad
+end
+
 -- Draws a design's background behind its frame.
 function Frames.StyleBackground(back, layout)
-	ns.LookDraw.Box(back, layout.parts.background, { margin = Frames.BackgroundMargin(layout), pad = Frames.SOLID_MARGIN,
+	ns.LookDraw.Box(back, layout.parts.background, { margin = Frames.BackgroundMargin(layout), pad = Frames.BackgroundPad(layout),
 		level = back:GetFrameLevel() })
 end
 

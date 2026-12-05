@@ -378,9 +378,10 @@ describe("loot feed look window", function()
 			assert.same({ true, 0.5, { 0.2, 0.4, 0.6 } }, { back.shown, box.pieces.center.alpha, box.pieces.center.vertex })
 			-- Around the samples, its margin half a row.
 			assert.same({ 277, 16 }, { back.width, box.pieces.top.height })
-			-- Without the soft edge: a plain box 4 pixels past them.
+			-- Without the soft edge: a plain box 4 pixels past them and their
+			-- icons' quality borders, which stick out 4 pixels from an icon of 32.
 			LookWindow.Change("background", "border", "none")
-			assert.same({ false, true, { "TOPLEFT", box, "TOPLEFT", -4, 4 } }, { box.pieces.center.shown, box.plain.shown, box.plain.points[1] })
+			assert.same({ false, true, { "TOPLEFT", box, "TOPLEFT", -8, 8 } }, { box.pieces.center.shown, box.plain.shown, box.plain.points[1] })
 		end)
 
 		it("switches the samples' backdrop between dark and light", function()
