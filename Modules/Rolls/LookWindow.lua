@@ -216,8 +216,16 @@ local function refresh()
 	updating = false
 end
 
+-- Wide enough at first for the look-alikes and their panels to stand beside
+-- the Loot Rolls window, at the panel's widest offset and the frames' own
+-- size; where the screen is narrower, or the window is made narrower, they
+-- go under it.
+RollLookWindow.WIDTH = ns.LookWindow.PANEL_WIDTH + 48 + ns.Rolls.LiveWindow.WIDTH + Panel.WIDTH
+	+ RollLooks.SPECS["panel"].fields.offset.range[2] + ns.RollLookalike.WIDTH + 4 * ns.LookWindow.STAGE_MARGIN
+
 shell = ns.LookWindow.New({
 	name = RollLookWindow.NAME,
+	width = RollLookWindow.WIDTH,
 	store = RollLooks.store,
 	key = "windowLook",
 	title = function(display, key)

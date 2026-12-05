@@ -21,6 +21,9 @@ local Bus, Compat, L = ns.Bus, ns.Compat, ns.L
 --                                         -- { isSelected(name), select(name), created(name) }
 --       use = function(name) end,         -- Apply
 --       resetPosition = { enabled = fn, click = fn, tooltip = text },  -- optional
+--       width = number,                   -- optional: its first width, for samples
+--                                         -- that want more room; still as narrow
+--                                         -- as WIDTH when resized, and the screen
 --       tabs = { { title = text, build = function(panel, window) end }, … },
 --       buildSamples = function(window) end,   -- the stage is window.frame.stage
 --       refresh = function(window) end,   -- the element's samples and tabs, after the common part
@@ -286,7 +289,7 @@ function Window:Build()
 	local def, window = self.def, self
 	local frame = CreateFrame("Frame", def.name, UIParent, "DefaultPanelFlatTemplate")
 	self.frame = frame
-	frame:SetSize(LookWindow.WIDTH, LookWindow.HEIGHT)
+	frame:SetSize(math.max(LookWindow.WIDTH, def.width or 0), LookWindow.HEIGHT)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("DIALOG")
 	frame:SetToplevel(true)

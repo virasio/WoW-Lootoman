@@ -68,10 +68,20 @@ describe("the roll look window", function()
 		assert.is_false(borderColor.swatch.enabled)
 	end)
 
-	it("puts the look-alikes under the window, or beside it where the samples have room, the rows in the look's order", function()
+	it("puts the look-alikes beside the window, the window wide enough for them at first, or under it where the samples lack room, the rows in the look's order", function()
+		-- A screen with room: the window opens wide enough, the panels at their widest offset too.
+		Loader.ui.UIParent:SetSize(1920, 1080)
 		Window.Open()
 		local frame = Window.window
 		local sample, first = frame.sampleWindow, frame.sampleCards[1].frame
+		assert.equals(Window.WIDTH, frame.width)
+		assert.same({ "TOPLEFT", sample, "TOPRIGHT", 24, 0 }, first.points[1])
+		Looks.Set("Default", "panel", "offset", 30)
+		assert.same({ "TOPLEFT", sample, "TOPRIGHT", 24, 0 }, first.points[1])
+		Looks.Set("Default", "panel", "offset", 4)
+		-- Made narrower: under the window; widened over the tabs: beside it again.
+		Window.shell:Resize(900, 640)
+		Window.shell:Layout(900, 640)
 		assert.same({ "TOPLEFT", sample, "BOTTOMLEFT", 0, -24 }, first.points[1])
 		Window.shell:SetWide(true)
 		assert.same({ "TOPLEFT", sample, "TOPRIGHT", 24, 0 }, first.points[1])
