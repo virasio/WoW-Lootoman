@@ -154,6 +154,20 @@ describe("the Loot Rolls window in Edit Mode", function()
 		assert.is_false(frame:IsShown())
 	end)
 
+	it("goes under Edit Mode's selection while Edit Mode is open, so it can be picked and dragged", function()
+		start()
+		lib.SetLayout("Modern")
+		local frame = LiveWindow.Frame()
+		local selection = lib.frameSelections[frame]
+		assert.equals("HIGH", frame:GetFrameStrata())
+		lib.Fire("enter")
+		-- The selection keeps the game template's strata and level.
+		assert.same({ "MEDIUM", 100, "MEDIUM", 1000 },
+			{ frame:GetFrameStrata(), frame:GetFrameLevel(), selection:GetFrameStrata(), selection:GetFrameLevel() })
+		lib.Fire("exit")
+		assert.equals("HIGH", frame:GetFrameStrata())
+	end)
+
 	it("stays after Edit Mode for a real roll that came in while it was open", function()
 		start()
 		lib.SetLayout("Modern")

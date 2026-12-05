@@ -15,6 +15,9 @@ function EditModeHelper.New()
 	function lib:AddFrame(frame, callback, default, name)
 		self.frames[frame] = { callback = callback, default = default, name = name }
 		local selection = UI.NewFake(frame)
+		-- As the game's template: its own strata and a high level.
+		selection:SetFrameStrata("MEDIUM")
+		selection:SetFrameLevel(1000)
 		selection:SetScript("OnMouseDown", function(picked) picked.picked = true end)
 		self.frameSelections[frame] = selection
 	end

@@ -53,6 +53,9 @@ LiveWindow.HEIGHT = LiveWindow.TOP + 3 * (DropRow.BELOW_ITEM + 2 + 2 * Panel.PAD
 LiveWindow.MIN_HEIGHT = LiveWindow.TOP + DropRow.BELOW_ITEM + DropRow.ADVICE + 2 + DropRow.BUTTON + 2 + DropRow.TIMER + 2 + Panel.MAX_HEIGHT
 	+ LiveWindow.GAP + DropRow.BELOW_ITEM + LiveWindow.PAD
 LiveWindow.FIRST_ROWS = 4
+-- Over other windows; in Edit Mode, under its selection.
+LiveWindow.STRATA = "HIGH"
+LiveWindow.EDIT_STRATA, LiveWindow.EDIT_LEVEL = "MEDIUM", 100
 -- How long it waits after the player's choice for the game's own window.
 LiveWindow.WAIT = 0.5
 -- How long a moved row takes no click; how often the timers move; the room
@@ -242,7 +245,7 @@ function LiveWindow.Build()
 	frame = CreateFrame("Frame", LiveWindow.NAME, UIParent, "DefaultPanelFlatTemplate")
 	frame:Hide()
 	frame:SetSize(LiveWindow.WIDTH, LiveWindow.HEIGHT)
-	frame:SetFrameStrata("HIGH")
+	frame:SetFrameStrata(LiveWindow.STRATA)
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
@@ -681,6 +684,14 @@ local previewViews
 function LiveWindow.Preview(active)
 	if not frame then
 		return
+	end
+	-- Under Edit Mode's selection, which the game's template keeps on MEDIUM,
+	-- level 1000: over the window it can be picked and dragged.
+	if active then
+		frame:SetFrameStrata(LiveWindow.EDIT_STRATA)
+		frame:SetFrameLevel(LiveWindow.EDIT_LEVEL)
+	else
+		frame:SetFrameStrata(LiveWindow.STRATA)
 	end
 	if active then
 		if previewViews then
