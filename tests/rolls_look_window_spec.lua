@@ -164,8 +164,10 @@ describe("the Loot Rolls window in Edit Mode", function()
 		-- The selection keeps the game template's strata and level.
 		assert.same({ "MEDIUM", 100, "MEDIUM", 1000 },
 			{ frame:GetFrameStrata(), frame:GetFrameLevel(), selection:GetFrameStrata(), selection:GetFrameLevel() })
+		-- Its size grip over the selection, to change its height there too.
+		assert.equals(1001, frame.grip:GetFrameLevel())
 		lib.Fire("exit")
-		assert.equals("HIGH", frame:GetFrameStrata())
+		assert.same({ "HIGH", 101 }, { frame:GetFrameStrata(), frame.grip:GetFrameLevel() })
 	end)
 
 	it("stays after Edit Mode for a real roll that came in while it was open", function()

@@ -56,6 +56,8 @@ LiveWindow.FIRST_ROWS = 4
 -- Over other windows; in Edit Mode, under its selection.
 LiveWindow.STRATA = "HIGH"
 LiveWindow.EDIT_STRATA, LiveWindow.EDIT_LEVEL = "MEDIUM", 100
+-- The level of Edit Mode's selection, as the game's template sets it.
+LiveWindow.SELECTION_LEVEL = 1000
 -- How long it waits after the player's choice for the game's own window.
 LiveWindow.WAIT = 0.5
 -- How long a moved row takes no click; how often the timers move; the room
@@ -686,12 +688,17 @@ function LiveWindow.Preview(active)
 		return
 	end
 	-- Under Edit Mode's selection, which the game's template keeps on MEDIUM,
-	-- level 1000: over the window it can be picked and dragged.
+	-- level 1000: over the window it can be picked and dragged. Its size grip
+	-- stays over the selection, so its height can still be changed there.
 	if active then
 		frame:SetFrameStrata(LiveWindow.EDIT_STRATA)
 		frame:SetFrameLevel(LiveWindow.EDIT_LEVEL)
+		local selection = ns.EditMode.Selection(frame)
+		local over = selection and selection.GetFrameLevel and selection:GetFrameLevel() or LiveWindow.SELECTION_LEVEL
+		frame.grip:SetFrameLevel(over + 1)
 	else
 		frame:SetFrameStrata(LiveWindow.STRATA)
+		frame.grip:SetFrameLevel(frame:GetFrameLevel() + 1)
 	end
 	if active then
 		if previewViews then
