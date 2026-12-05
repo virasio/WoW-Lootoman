@@ -113,16 +113,11 @@ describe("minimap icon", function()
 		assert.equals(2, opened)
 		entries[2].callback()
 		assert.is_true(ns.Modules:Get("LootFeed").LookWindow.window.shown)
-		-- The loot rolls' looks, each opening the window for its own setting.
-		-- Its own entry leaves the menu open.
-		assert.equals(1, entries[3].callback())
-		local rollLooks = entries[3].entries
-		assert.same({ "Loot Rolls Window Look", "Roll Panel Look" }, { rollLooks[1].text, rollLooks[2].text })
+		-- The loot rolls' look: the profile's look of the Loot Rolls window.
+		entries[3].callback()
 		local RollLookWindow = ns.Rolls.LookWindow
-		rollLooks[2].callback()
-		assert.same({ true, "panelLook" }, { RollLookWindow.IsShown(), RollLookWindow.shell.key })
-		rollLooks[1].callback()
 		assert.same({ true, "windowLook" }, { RollLookWindow.IsShown(), RollLookWindow.shell.key })
+		assert.same({}, entries[3].entries)
 		local junk = 0
 		ns.Bus:On("OpenJunkWindow", "test", function() junk = junk + 1 end)
 		entries[4].callback()
