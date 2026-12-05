@@ -867,6 +867,8 @@ function FeedMixin:SetOptions(options)
 	Frames.ApplyLayout(self.warningRow, layout)
 	placeWarnings(self)
 	Frames.StyleBackground(self.frame.Back, layout)
+	-- Edit Mode's selection covers the background, which reaches past the rows.
+	ns.EditMode.Outset(self.frame, Frames.BackgroundPad(layout))
 	for _, rowFrame in ipairs(self.rows) do
 		Frames.ApplyLayout(rowFrame, layout)
 	end

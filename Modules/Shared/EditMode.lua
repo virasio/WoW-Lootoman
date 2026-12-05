@@ -55,6 +55,18 @@ function EditMode.Selection(frame)
 	return lib and type(lib.frameSelections) == "table" and lib.frameSelections[frame] or nil
 end
 
+-- Sets how far a frame's selection reaches past the frame on each side, for a
+-- frame whose drawing reaches past it (the loot feed's background).
+function EditMode.Outset(frame, pixels)
+	local selection = EditMode.Selection(frame)
+	if not (selection and selection.SetPoint) then
+		return
+	end
+	selection:ClearAllPoints()
+	selection:SetPoint("TOPLEFT", frame, "TOPLEFT", -pixels, pixels)
+	selection:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pixels, -pixels)
+end
+
 -- Picks a frame as a click on its selection does (the library's own
 -- handler), now in Edit Mode, or as soon as Edit Mode opens.
 local pendingPick

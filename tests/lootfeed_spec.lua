@@ -2,14 +2,22 @@ local Loader = require("tests.helpers.loader")
 local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local Formats = require("tests.fixtures.globalstrings")
+local UI = require("tests.mocks.UI")
 
 local LINK = "|cffffffff|Hitem:2589::|h[Linen Cloth]|h|r"
 local QUALITIES = { "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
 -- Just enough of LibEditMode to see what the feed registers.
 local function newLibEditMode()
-	local lib = { frames = {}, settings = {}, callbacks = {}, SettingType = { Dropdown = 0, Checkbox = 1, Slider = 2, Divider = "divider" } }
-	function lib:AddFrame(frame, _, default, name) self.frames[frame] = { default = default, name = name } end
+	local lib = { frames = {}, settings = {}, callbacks = {}, frameSelections = {},
+		SettingType = { Dropdown = 0, Checkbox = 1, Slider = 2, Divider = "divider" } }
+	function lib:AddFrame(frame, _, default, name)
+		self.frames[frame] = { default = default, name = name }
+		-- Its selection, as the library makes it: a child over the whole frame.
+		local selection = UI.NewFake(frame)
+		selection:SetAllPoints()
+		self.frameSelections[frame] = selection
+	end
 	function lib:AddFrameSettings(frame, settings) self.settings[frame] = settings end
 	function lib:AddFrameSettingsButtons(frame, buttons)
 		self.buttons = self.buttons or {}
@@ -182,6 +190,16 @@ describe("loot feed module", function()
 		assert.is_true(frame.shown)
 		lib.Fire("exit")
 		assert.is_false(frame.shown)
+	end)
+
+	it("has its Edit Mode selection over its background, which reaches past the rows", function()
+		local frame, selection = module.feed.frame, lib.frameSelections[module.feed.frame]
+		-- 4 pixels past the rows and 4 more for the icons' quality borders.
+		assert.same({ { "TOPLEFT", frame, "TOPLEFT", -8, 8 }, { "BOTTOMRIGHT", frame, "BOTTOMRIGHT", 8, -8 } }, selection.points)
+		-- With a line around the background, past the line too.
+		ns.Feed.Looks.SetDesign("Default", "background", "border", "line")
+		ns.Feed.Looks.SetDesign("Default", "background", "borderWidth", 2)
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -10, 10 }, selection.points[1])
 	end)
 
 	it("shows what the player loots", function()
