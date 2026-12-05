@@ -83,7 +83,11 @@ describe("the roll history window", function()
 		assert.is_true(frame:IsShown())
 		frame:Hide()
 		ns.MinimapIcon.ShowMenu(Loader.ui.UIParent)
-		Loader.ui.contextMenu.entries[5].callback()
+		for _, entry in ipairs(Loader.ui.contextMenu.entries) do
+			if entry.text == "Roll History" then
+				entry.callback()
+			end
+		end
 		assert.is_true(frame:IsShown())
 	end)
 

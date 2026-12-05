@@ -3,8 +3,10 @@ local Bus, Compat, L, Storage = ns.Bus, ns.Compat, ns.L, ns.Storage
 
 -- The minimap icon and the addon compartment entry, so a player finds the
 -- addon after installing it. A click opens the options; a right click a menu:
--- the options, the loot feed's look, the junk window, the loot rolls' ninja
--- rules, and the bug report. An entry whose feature is off asks to turn it on.
+-- the options, the loot feed's look, the highlights' look (where the client
+-- has the highlights), the junk window, the loot rolls' ninja rules and
+-- history, and the bug report. An entry whose feature is off asks to turn it
+-- on.
 --
 -- The icon is a round button on the minimap's edge, as LibDBIcon draws its
 -- buttons (the same textures), with a global name so minimap button
@@ -93,6 +95,15 @@ function Icon.ShowMenu(owner)
 				ns.Modules:Get("LootFeed").LookWindow.Open()
 			end)
 		end)
+		-- The profile's highlight look; only WoW Forever has the highlights.
+		local highlightLooks = ns.Highlights and ns.Highlights.LookWindow
+		if highlightLooks then
+			root:CreateButton(L["Highlight Look"], function()
+				ns.TurnOn.WhenOn("Highlights", function()
+					highlightLooks.Open()
+				end)
+			end)
+		end
 		root:CreateButton(L["Junk"], function()
 			ns.TurnOn.WhenOn("Junk", function()
 				Bus:Send("OpenJunkWindow")

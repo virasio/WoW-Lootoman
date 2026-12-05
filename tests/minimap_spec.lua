@@ -6,9 +6,9 @@ local UI = require("tests.mocks.UI")
 describe("minimap icon", function()
 	local ns, Test, Icon, button, compartment, opened, minimap, settings
 
-	local function start(saved)
+	local function start(saved, gameType)
 		settings = SettingsAPI.Install()
-		ns = Loader.LoadAddon({ skip = {} })
+		ns = Loader.LoadAddon({ skip = {}, gameType = gameType })
 		Test = ns.Compat.Test
 		minimap = UI.NewFake(Loader.ui.UIParent)
 		minimap:SetSize(198, 198)
@@ -127,6 +127,22 @@ describe("minimap icon", function()
 		ns.Storage:Set("Rolls", "ninja", true)
 		entries[4].callback()
 		assert.is_true(ns.Rolls.NinjaRules.Frame().shown)
+	end)
+
+	it("opens the highlight look from its entry on WoW Forever, which has the highlights, or asks to turn them on", function()
+		start(nil, "camelot")
+		button.scripts.OnClick(button, "RightButton")
+		local entries = Loader.ui.contextMenu.entries
+		assert.same({ "Options", "Loot Feed Look", "Highlight Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
+			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text })
+		entries[3].callback()
+		assert.is_true(ns.Highlights.LookWindow.IsShown())
+		ns.Highlights.LookWindow.shell.frame:Hide()
+		ns.Modules:SetEnabled("Highlights", false)
+		entries[3].callback()
+		local popup = settings.popups[#settings.popups]
+		assert.equals("Highlight Lootable Objects", popup.data.text_arg1)
+		assert.is_false(ns.Highlights.LookWindow.IsShown())
 	end)
 
 	it("asks to turn on a feature that is off, from its entry, with Options and Cancel", function()
