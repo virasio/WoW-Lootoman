@@ -199,6 +199,7 @@ ns.Locales.AddTranslation("ruRU", {
 	["/ltm report: open the bug report window"] = "/ltm report: открыть окно отчёта об ошибке",
 	["Options"] = "Настройки",
 	["Loot Feed Look"] = "Вид ленты лута",
+	["Loot Rolls Look"] = "Вид розыгрышей",
 	["Click: options"] = "Щелчок: настройки",
 	["Right-click: menu"] = "Правый щелчок: меню",
 	["Drag: move"] = "Перетаскивание: переместить",

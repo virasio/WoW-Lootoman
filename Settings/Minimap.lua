@@ -4,8 +4,8 @@ local Bus, Compat, L, Storage = ns.Bus, ns.Compat, ns.L, ns.Storage
 -- The minimap icon and the addon compartment entry, so a player finds the
 -- addon after installing it. A click opens the options; a right click a menu:
 -- the options, the loot feed's look, the highlights' look (where the client
--- has the highlights), the junk window, the loot rolls' ninja rules and
--- history, and the bug report. An entry whose feature is off asks to turn it
+-- has the highlights), the loot rolls' looks, the junk window, the loot
+-- rolls' ninja rules and history, and the bug report. An entry whose feature is off asks to turn it
 -- on.
 --
 -- The icon is a round button on the minimap's edge, as LibDBIcon draws its
@@ -104,6 +104,21 @@ function Icon.ShowMenu(owner)
 				end)
 			end)
 		end
+		-- The looks of the Loot Rolls window and of the Roll Panel, the
+		-- profile's, in one window: a look can be changed whichever way the
+		-- player rolls.
+		-- Clicking the submenu's own entry leaves the menu as it is (the
+		-- game's MenuResponse.Open, 1), as an entry without a callback does in
+		-- the game's menus.
+		local rollLooks = root:CreateButton(L["Loot Rolls Look"], function()
+			return 1
+		end)
+		rollLooks:CreateButton(L["Loot Rolls Window Look"], function()
+			ns.Rolls.LookWindow.Open(nil, "windowLook")
+		end)
+		rollLooks:CreateButton(L["Roll Panel Look"], function()
+			ns.Rolls.LookWindow.Open(nil, "panelLook")
+		end)
 		root:CreateButton(L["Junk"], function()
 			ns.TurnOn.WhenOn("Junk", function()
 				Bus:Send("OpenJunkWindow")

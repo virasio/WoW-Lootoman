@@ -204,6 +204,7 @@ ns.Locales.AddEnglish({
 	-- Settings/Minimap.lua
 	"Options",
 	"Loot Feed Look",
+	"Loot Rolls Look",
 	"Click: options",
 	"Right-click: menu",
 	"Drag: move",

@@ -107,25 +107,35 @@ describe("minimap icon", function()
 		assert.equals(1, opened)
 		button.scripts.OnClick(button, "RightButton")
 		local entries = Loader.ui.contextMenu.entries
-		assert.same({ "Options", "Loot Feed Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
-			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text })
+		assert.same({ "Options", "Loot Feed Look", "Loot Rolls Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
+			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text })
 		entries[1].callback()
 		assert.equals(2, opened)
 		entries[2].callback()
 		assert.is_true(ns.Modules:Get("LootFeed").LookWindow.window.shown)
+		-- The loot rolls' looks, each opening the window for its own setting.
+		-- Its own entry leaves the menu open.
+		assert.equals(1, entries[3].callback())
+		local rollLooks = entries[3].entries
+		assert.same({ "Loot Rolls Window Look", "Roll Panel Look" }, { rollLooks[1].text, rollLooks[2].text })
+		local RollLookWindow = ns.Rolls.LookWindow
+		rollLooks[2].callback()
+		assert.same({ true, "panelLook" }, { RollLookWindow.IsShown(), RollLookWindow.shell.key })
+		rollLooks[1].callback()
+		assert.same({ true, "windowLook" }, { RollLookWindow.IsShown(), RollLookWindow.shell.key })
 		local junk = 0
 		ns.Bus:On("OpenJunkWindow", "test", function() junk = junk + 1 end)
-		entries[3].callback()
+		entries[4].callback()
 		assert.equals(1, junk)
-		entries[6].callback()
+		entries[7].callback()
 		assert.is_true(ns.BugReportWindow.Frame().shown)
 		-- The loot rolls' history.
-		entries[5].callback()
+		entries[6].callback()
 		assert.is_true(ns.Rolls.HistoryWindow.Frame().shown)
 		-- The loot rolls' ninja rules, while the detection is on; the demo is no player's entry.
-		assert.same({}, entries[4].entries)
+		assert.same({}, entries[5].entries)
 		ns.Storage:Set("Rolls", "ninja", true)
-		entries[4].callback()
+		entries[5].callback()
 		assert.is_true(ns.Rolls.NinjaRules.Frame().shown)
 	end)
 
@@ -133,8 +143,9 @@ describe("minimap icon", function()
 		start(nil, "camelot")
 		button.scripts.OnClick(button, "RightButton")
 		local entries = Loader.ui.contextMenu.entries
-		assert.same({ "Options", "Loot Feed Look", "Highlight Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
-			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text })
+		assert.same({ "Options", "Loot Feed Look", "Highlight Look", "Loot Rolls Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
+			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text,
+				entries[8].text })
 		entries[3].callback()
 		assert.is_true(ns.Highlights.LookWindow.IsShown())
 		ns.Highlights.LookWindow.shell.frame:Hide()
@@ -153,13 +164,13 @@ describe("minimap icon", function()
 			return popup.which, popup.data.text_arg1, popup.data.acceptText, popup.data.cancelText, popup.data
 		end
 		-- The detection off; then the history too, with every part of the loot rolls.
-		local which, first, accept, cancel = ask(4)
+		local which, first, accept, cancel = ask(5)
 		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters (Beta)", "Options", "Cancel" }, { which, first, accept, cancel })
 		RollsHelper.Off(ns)
-		assert.equals("Detect Ninja Looters (Beta)", select(2, ask(4)))
-		assert.equals("Keep the Roll History", select(2, ask(5)))
+		assert.equals("Detect Ninja Looters (Beta)", select(2, ask(5)))
+		assert.equals("Keep the Roll History", select(2, ask(6)))
 		ns.Modules:SetEnabled("Junk", false)
-		assert.equals("Enable Junk Management", select(2, ask(3)))
+		assert.equals("Enable Junk Management", select(2, ask(4)))
 		ns.Modules:SetEnabled("LootFeed", false)
 		local _, label, _, _, data = ask(2)
 		assert.equals("Show the Loot Feed", label)
