@@ -436,13 +436,15 @@ function LookWindow.Apply()
 	shell:Apply()
 end
 
--- The inspector's controls, placed from the top under the part's line: a
--- checkbox with its label after it (and a plate's color swatch after that),
--- a label with a colour's swatch after it, or a label over a slider with a
--- field or over a dropdown. A control under another (spec.sub) sits further
--- in.
+-- The inspector's controls, placed from the top of a scrolled list under
+-- the part's line, which stays: a checkbox with its label after it (and a
+-- plate's color swatch after that), a label with a colour's swatch after it,
+-- or a label over a slider with a field or over a dropdown. A control under
+-- another (spec.sub) sits further in.
 local CONTROL_HEIGHT = { check = 30, background = 30, color = 30, number = 46, choice = 50 }
-LookWindow.CONTROLS_TOP = -60
+-- The list starts under the divider, the controls a little below its top.
+LookWindow.LIST_TOP = -46
+LookWindow.CONTROLS_TOP = -14
 local CONTROL_INDENT = 20
 
 local function place(control, kind, y, x)
@@ -549,6 +551,12 @@ function LookWindow.UpdateInspector()
 		elseif kind == "choice" then
 			control.choice:GenerateMenu()
 		end
+	end
+	-- The list is as long as its controls; another part starts at its top.
+	window.list:SetHeight(-y + 10)
+	if window.listPart ~= selected then
+		window.listPart = selected
+		window.listScroll:SetVerticalScroll(0)
 	end
 	window.updating = false
 end
@@ -1062,9 +1070,18 @@ local function buildDesignTab(inspector)
 	frame.divider:SetAtlas("Options_HorizontalDivider", true)
 	frame.divider:SetPoint("TOPLEFT", 4, -40)
 	frame.divider:SetPoint("TOPRIGHT", -4, -40)
+	-- The part's controls scroll under the divider when the window is too
+	-- low for them.
+	local scroll = CreateFrame("ScrollFrame", nil, inspector, "ScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", 0, LookWindow.LIST_TOP)
+	scroll:SetPoint("BOTTOMRIGHT", -26, 0)
+	local list = CreateFrame("Frame", nil, scroll)
+	list:SetSize(LookWindow.PANEL_WIDTH - 40, 10)
+	scroll:SetScrollChild(list)
+	frame.listScroll, frame.list = scroll, list
 	frame.controls = {}
 	for index = 1, CONTROL_COUNT do
-		frame.controls[index] = createControl(inspector)
+		frame.controls[index] = createControl(list)
 	end
 end
 

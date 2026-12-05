@@ -179,7 +179,7 @@ The Default look and default options unless a check says otherwise.
   - *Expected:* only that text follows, in the feed and in the samples, at once and after `/reload` (the stuck row's waiting count follows the owned count's); *None* and *The Game's Colors* (the defaults) change nothing; the swatch and *Opacity* are greyed until *Own Color* or *Plate* is chosen; the plate is a strip close around the text, as wide as the text, whatever its length. *Appearance* has no *Text Style* and no *Size*.
 - [ ] **Layout tab.** Choose each part (Row, Icon, Name, Amount, Owned count) by clicking it and from the *Part* list, and click a row's free space and the space between rows.
   - *Expected:* the *Layout* tab comes up; the clicked part, or the row, is chosen; a thin gold frame marks it (a text shows the most room it may take), and shows on this tab only. With a look of icons, click the amount on the icon: the amount is chosen, not the icon.
-  - The first line sits clear of the tab's top edge: *Part* and, for a part but the row, *Shown* to its right with its checkbox first; a divider under it.
+  - The first line sits clear of the tab's top edge: *Part* and, for a part but the row, *Shown* to its right with its checkbox first; a divider under it. Make the window low: the controls under the divider scroll, the first line and the divider stay, nothing reaches past the window's edge; another part starts at the top of its list.
   - With *Shown* unticked, no other control shows.
 - [ ] **Editing.** Drag parts; change every control by slider and by typing a number (also out of range); tick and untick *Shown*.
   - *Expected:* parts stay inside the row; the feed follows at once and after `/reload`.

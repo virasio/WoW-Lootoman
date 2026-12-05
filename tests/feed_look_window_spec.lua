@@ -138,16 +138,35 @@ describe("loot feed look window", function()
 				local point = control.check.shown and control.check.points[1] or control.label.points[1]
 				return point[3]
 			end
-			assert.same({ -60, -106, -152 }, { top(window.controls[1]), top(window.controls[2]), top(window.controls[3]) })
+			assert.same({ -14, -60, -106 }, { top(window.controls[1]), top(window.controls[2]), top(window.controls[3]) })
 			LookWindow.Select("amount")
 			-- A dropdown takes more room than a slider; the checkbox's label sits after it.
-			assert.same({ -60, -110 }, { top(window.controls[1]), top(window.controls[2]) })
+			assert.same({ -14, -64 }, { top(window.controls[1]), top(window.controls[2]) })
 			-- After the offsets, the text's colour (a dropdown, then its swatch
 			-- further in) and its plate (a checkbox), the plate's opacity under it.
 			local plate = window.controls[11]
 			assert.same({ "LEFT", plate.check, "RIGHT", 4, 0 }, plate.label.points[1])
 			assert.equals(top(window.controls[8]) - 46 - 50 - 30, top(plate))
 			assert.equals(top(plate) - 30, top(window.controls[12]))
+		end)
+
+		it("scrolls the part's controls under its line, which stays, the list as long as they are", function()
+			local scroll, list = window.listScroll, window.list
+			assert.equals("ScrollFrameTemplate", scroll.template)
+			assert.equals(window.designTab, scroll.parent)
+			assert.same({ "TOPLEFT", 0, LookWindow.LIST_TOP }, scroll.points[1])
+			assert.equals(list, window.controls[1].label.parent)
+			assert.equals(window.designTab, window.parts.parent)
+			local rowHeight = list.height
+			LookWindow.Select("amount")
+			assert.is_true(list.height > rowHeight, list.height)
+			-- Another part starts at the top of its list.
+			local scrolled
+			scroll.SetVerticalScroll = function(_, offset) scrolled = offset end
+			LookWindow.Select("amount")
+			assert.is_nil(scrolled)
+			LookWindow.Select("name")
+			assert.equals(0, scrolled)
 		end)
 
 		it("counts the bags only, or bags and bank, as the look's owned count says", function()
