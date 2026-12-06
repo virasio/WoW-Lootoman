@@ -10,10 +10,10 @@ local Compat, Prices, SelfTest = ns.Compat, ns.Prices, ns.SelfTest
 -- (DBMinBuyout); the auction house's cut comes off later, as with every
 -- source (Prices.Worth).
 --
--- Used only while TradeSkillMaster is loaded and both functions are there. A
--- call that raises an error turns the integration off until the next login;
--- the self-test shows the error, and prices come from another source or from
--- merchants.
+-- Used whenever both functions are there, whichever addon put them there:
+-- another price database may offer the same API. A call that raises an error
+-- turns the integration off until the next login; the self-test shows the
+-- error, and prices come from another source or from merchants.
 ns.Integrations = ns.Integrations or {}
 local Integration = {}
 ns.Integrations.TSM = Integration
@@ -34,17 +34,17 @@ local function api()
 	return nil
 end
 
--- "missing" (not loaded), "noApi" (loaded without its API), "working", or
--- "failed" and the error.
+-- "working" (its API is there, whatever addon offers it), "noApi" (loaded
+-- without it), "missing", or "failed" and the error.
 function Integration.State()
 	if failure then
 		return "failed", failure
-	elseif not Compat.IsAddOnLoaded(Integration.ADDON) then
-		return "missing"
-	elseif not api() then
+	elseif api() then
+		return "working"
+	elseif Compat.IsAddOnLoaded(Integration.ADDON) then
 		return "noApi"
 	end
-	return "working"
+	return "missing"
 end
 
 -- Whether it is installed as a source of prices: loaded with its API, even
@@ -92,7 +92,7 @@ SelfTest.AddReport(function()
 	local texts = {
 		missing = "not installed",
 		noApi = "loaded, but without TSM_API: no prices from it",
-		working = "working",
+		working = Compat.IsAddOnLoaded(Integration.ADDON) and "working" or "working (TSM_API without the TradeSkillMaster addon)",
 	}
 	return "TSM: " .. (texts[state] or ("off after an error: " .. tostring(problem)))
 end)

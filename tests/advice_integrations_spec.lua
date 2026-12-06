@@ -57,6 +57,13 @@ describe("Forever Leveling BiS", function()
 		assert.same({ "noApi", nil }, { FLB.State(), FLB.Gain(LINK) })
 	end)
 
+	it("works with its API from another addon, and the self-test says so", function()
+		install()
+		Test.state.addons.ForeverLevelingBiS = nil
+		assert.same({ "working", 12.5 }, { FLB.State(), (FLB.Gain(LINK)) })
+		assert.equals("Forever Leveling BiS: working (its API without the Forever Leveling BiS addon)", report(ns, "Forever Leveling BiS"))
+	end)
+
 	it("gives what an item gains, whether it is still loading, and tells when its answers change", function()
 		install()
 		assert.same({ "working", 12.5, false }, { FLB.State(), FLB.Gain(LINK) })
@@ -128,6 +135,13 @@ describe("Pawn", function()
 		-- Pawn's own flag is a local of its file: a global of that name says nothing.
 		rawset(_G, "PawnIsInitialized", true)
 		assert.equals("noApi", Pawn.State())
+	end)
+
+	it("works with its functions from another addon, and the self-test says so", function()
+		install()
+		Test.state.addons.Pawn = nil
+		assert.same({ "working", 0.15 }, { Pawn.State(), (Pawn.Upgrade(LINK)) })
+		assert.equals("Pawn: working (its API without the Pawn addon)", report(ns, "Pawn"))
 	end)
 
 	it("works with Pawn as it is, its readiness only behind PawnIsReady", function()

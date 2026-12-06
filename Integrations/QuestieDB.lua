@@ -9,9 +9,10 @@ local Compat, SelfTest = ns.Compat, ns.SelfTest
 -- Junk suggestions use it to tell leftovers of done quests; without it they
 -- fall back on the quest log (QuestMemory).
 --
--- Used only while QuestieDB is loaded, its contract holds and the function is
--- there. A call that raises an error turns the integration off until the next
--- login; the self-test shows the error. Answers are kept per item, and
+-- Used whenever its contract holds and the function is there, whichever addon
+-- brought the library (another may embed it). A call that raises an error
+-- turns the integration off until the next login; the self-test shows the
+-- error. Answers are kept per item, and
 -- dropped with Forget when a quest is turned in.
 ns.Integrations = ns.Integrations or {}
 local Integration = {}
@@ -38,17 +39,18 @@ local function api()
 	return contract and lib or nil
 end
 
--- "missing" (not loaded), "noApi" (loaded without the API, or with another
--- contract), "working", or "failed" and the error.
+-- "working" (its API is there, whatever addon offers it), "noApi" (loaded
+-- without it, or with another contract), "missing", or "failed" and the
+-- error.
 function Integration.State()
 	if failure then
 		return "failed", failure
-	elseif not Compat.IsAddOnLoaded(Integration.ADDON) then
-		return "missing"
-	elseif not api() then
+	elseif api() then
+		return "working"
+	elseif Compat.IsAddOnLoaded(Integration.ADDON) then
 		return "noApi"
 	end
-	return "working"
+	return "missing"
 end
 
 -- Whether its answers can be used now.
@@ -92,7 +94,7 @@ SelfTest.AddReport(function()
 	local texts = {
 		missing = "not installed: junk suggestions use the quest log",
 		noApi = "loaded, but without the API (contract " .. Integration.CONTRACT .. "): junk suggestions use the quest log",
-		working = "working",
+		working = Compat.IsAddOnLoaded(Integration.ADDON) and "working" or "working (LibQuestieDB without the QuestieDB addon)",
 	}
 	return "QuestieDB: " .. (texts[state] or ("off after an error: " .. tostring(problem)))
 end)

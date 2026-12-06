@@ -11,9 +11,9 @@ local Compat, SelfTest = ns.Compat, ns.SelfTest
 -- (still loading). OnChanged(func) tells when its answers may have changed.
 -- The loot rolls' advice on whether to need uses it.
 --
--- Used only while the addon is loaded and its API is new enough. A call that
--- raises an error turns the integration off until the next login; the
--- self-test shows the error.
+-- Used whenever its API is there and new enough, whichever addon put it
+-- there. A call that raises an error turns the integration off until the next
+-- login; the self-test shows the error.
 ns.Integrations = ns.Integrations or {}
 local Integration = {}
 ns.Integrations.ForeverLevelingBiS = Integration
@@ -35,17 +35,17 @@ local function api()
 	return lib
 end
 
--- "missing" (not loaded), "noApi" (loaded without the API, or an older
--- one), "working", or "failed" and the error.
+-- "working" (its API is there, whatever addon offers it), "noApi" (loaded
+-- without it, or an older one), "missing", or "failed" and the error.
 function Integration.State()
 	if failure then
 		return "failed", failure
-	elseif not Compat.IsAddOnLoaded(Integration.ADDON) then
-		return "missing"
-	elseif not api() then
+	elseif api() then
+		return "working"
+	elseif Compat.IsAddOnLoaded(Integration.ADDON) then
 		return "noApi"
 	end
-	return "working"
+	return "missing"
 end
 
 function Integration.Working()
@@ -93,7 +93,7 @@ SelfTest.AddReport(function()
 	local texts = {
 		missing = "not installed",
 		noApi = "loaded, but without the API (version " .. Integration.VERSION .. "): no advice from it",
-		working = "working",
+		working = Compat.IsAddOnLoaded(Integration.ADDON) and "working" or "working (its API without the Forever Leveling BiS addon)",
 	}
 	return "Forever Leveling BiS: " .. (texts[state] or ("off after an error: " .. tostring(problem)))
 end)

@@ -162,6 +162,13 @@ describe("prices", function()
 			assert.matches("without TSM_API", line("TSM"))
 		end)
 
+		it("come from another addon that offers TSM_API, without TradeSkillMaster itself", function()
+			installTSM({ ["i:2589"] = { DBMarket = 100 } })
+			Test.state.addons.TradeSkillMaster = nil
+			assert.same({ 2000, "TSM" }, { Prices.Auction(CLOTH) })
+			assert.same({ true, "TSM: working (TSM_API without the TradeSkillMaster addon)" }, { ns.Integrations.TSM.Installed(), line("TSM") })
+		end)
+
 		it("working are its market value, else its minimum buyout, after the auction's cut", function()
 			installTSM({ ["i:2589"] = { DBMarket = 100, DBMinBuyout = 80 }, ["i:1000"] = { DBMinBuyout = 4000 } })
 			assert.same({ 2000, "TSM" }, { Prices.Auction(CLOTH) })

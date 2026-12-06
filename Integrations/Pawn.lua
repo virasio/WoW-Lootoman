@@ -11,9 +11,9 @@ local Compat, SelfTest = ns.Compat, ns.SelfTest
 -- the game's interface still loads); the flag behind it is Pawn's own local,
 -- not a global. The loot rolls' advice on whether to need uses it.
 --
--- Used only while Pawn is loaded, ready and its functions are there. A
--- call that raises an error turns the integration off until the next login;
--- the self-test shows the error.
+-- Used whenever its functions are there and ready, whichever addon put them
+-- there. A call that raises an error turns the integration off until the next
+-- login; the self-test shows the error.
 ns.Integrations = ns.Integrations or {}
 local Integration = {}
 ns.Integrations.Pawn = Integration
@@ -35,17 +35,18 @@ local function api()
 		and type(PawnIsItemAnUpgrade) == "function"
 end
 
--- "missing" (not loaded), "noApi" (loaded without the API, or not ready
--- yet), "working", or "failed" and the error.
+-- "working" (its API is there and ready, whatever addon offers it), "noApi"
+-- (loaded without it, or not ready yet), "missing", or "failed" and the
+-- error.
 function Integration.State()
 	if failure then
 		return "failed", failure
-	elseif not Compat.IsAddOnLoaded(Integration.ADDON) then
-		return "missing"
-	elseif not api() then
+	elseif api() then
+		return "working"
+	elseif Compat.IsAddOnLoaded(Integration.ADDON) then
 		return "noApi"
 	end
-	return "working"
+	return "missing"
 end
 
 function Integration.Working()
@@ -99,7 +100,7 @@ SelfTest.AddReport(function()
 	local texts = {
 		missing = "not installed",
 		noApi = "loaded, but without its API or not ready: no advice from it",
-		working = "working",
+		working = Compat.IsAddOnLoaded(Integration.ADDON) and "working" or "working (its API without the Pawn addon)",
 	}
 	return "Pawn: " .. (texts[state] or ("off after an error: " .. tostring(problem)))
 end)

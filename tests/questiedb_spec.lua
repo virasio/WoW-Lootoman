@@ -54,6 +54,13 @@ describe("QuestieDB", function()
 		assert.same({ "noApi", nil }, { QuestieDB.State(), QuestieDB.RelatedQuests(2589) })
 	end)
 
+	it("works with the library brought by another addon, and the self-test says so", function()
+		install()
+		Test.state.addons.QuestieDB = nil
+		assert.same({ "working", { 101, 202 } }, { QuestieDB.State(), QuestieDB.RelatedQuests(2589) })
+		assert.equals("QuestieDB: working (LibQuestieDB without the QuestieDB addon)", report())
+	end)
+
 	it("gives an item's quests, kept until a quest is turned in", function()
 		install()
 		assert.same({ "working", { 101, 202 }, {} }, { QuestieDB.State(), QuestieDB.RelatedQuests(2589), QuestieDB.RelatedQuests(4) })
