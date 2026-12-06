@@ -10,6 +10,7 @@ Every window your way: looks for the loot rolls and the highlights, and the loot
 - **The loot feed's looks** get the same parts: the game's background and border for the rows and the background behind them, a text's own colour, and a plate close around a text.
 - **The loot rolls' options, rearranged:** no switch for all of them any more; *Roll In* chooses the game's roll frames or the Loot Rolls window, and each part has its own option: *Show Who Rolled What*, *Open the Loot Rolls Window After Your Choice*, *Move the Loot Roll Frames in Edit Mode*, *Keep the Roll History*. If you had turned *Track Loot Rolls* off, everything stays off; if you rolled in the window, you still do.
 - **The Loot Rolls window in Edit Mode:** move it there or with the mouse, a place for each Edit Mode layout, with made-up rolls to see it by; clicking it opens its look.
+- **The minimap icon's menu** opens the highlight look and the loot rolls' look too.
 - **Ninja detection is a beta** (*Detect Ninja Looters (Beta)*), and works without the roll history, judging only by the class rules.
 - **Auction prices from TSM** too: with Auctionator and TradeSkillMaster both installed, *Auction Prices* chooses whose come first; with neither, the options suggest Auctionator. The bag tooltip names where a price came from.
 - Profile texts carry every kind of look; texts and settings of 0.7 come in as they were.
