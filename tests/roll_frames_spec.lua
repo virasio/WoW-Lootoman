@@ -82,6 +82,19 @@ describe("moving the game's roll frames", function()
 		ns.Modules:SetEnabled("RollFrames", true)
 		lib.Fire("enter")
 		assert.equals(0.8, RollFrames.Cards()[1].frame:GetScale())
+		-- The look changes in Edit Mode: the look-alikes and their panels follow at once.
+		Looks.Set("Default", "panel", "frameScale", 120)
+		local card = RollFrames.Cards()[1].frame
+		assert.equals(1.2, card:GetScale())
+		Looks.Set("Default", "panel", "side", "left")
+		local left = false
+		for _, frame in ipairs(Loader.ui.frames) do
+			local anchor = frame.points[#frame.points]
+			if frame:IsShown() and anchor and anchor[2] == card and anchor[1] == "RIGHT" and anchor[3] == "LEFT" then
+				left = true
+			end
+		end
+		assert.is_true(left)
 		lib.Fire("exit")
 	end)
 

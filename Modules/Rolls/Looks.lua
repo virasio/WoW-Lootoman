@@ -167,9 +167,11 @@ function RollLooks.Changed()
 	if ns.Rolls.Module and ns.Rolls.Module:IsActive() then
 		ns.Rolls.Module.RedrawAll()
 	end
-	-- The moved game frames' scale.
+	-- The moved game frames' scale; in Edit Mode, their look-alikes and the
+	-- panels beside them.
 	if ns.RollFrames and ns.RollFrames:IsActive() then
 		ns.RollFrames.Apply()
+		ns.RollFrames.RefreshPreview()
 	end
 end
 ns.Bus:On("LookChanged", RollLooks, function(_, kind)

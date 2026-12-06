@@ -141,7 +141,9 @@ end
 
 -- Edit Mode's look-alikes show the demo's items if the game has them, else
 -- worn gear (a pair of trousers will do).
+local previewing = false
 local function preview(active)
+	previewing = active == true
 	updateAnchor()
 	local frames = {}
 	if active then
@@ -170,6 +172,14 @@ local function preview(active)
 		end
 	end
 	Bus:Send("RollFramesPreview", active, frames, RollFrames.PREVIEW_STRATA, RollFrames.PREVIEW_LEVEL)
+end
+
+-- In Edit Mode, the look-alikes and their panels drawn again, in the Roll
+-- Panel's look as it is now (its scale, side, box and texts).
+function RollFrames.RefreshPreview()
+	if previewing then
+		preview(true)
+	end
 end
 
 -- The look-alikes shown in Edit Mode, for tests.
@@ -227,6 +237,7 @@ end
 
 function RollFrames:OnDisable()
 	RollFrames.starting = false
+	previewing = false
 	local wasMoved = RollFrames.frame ~= nil and ns.EditMode.HasPosition(RollFrames.frame)
 	ns.RollLookalike.anchor = nil
 	for _, card in ipairs(cards) do
