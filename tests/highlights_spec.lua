@@ -438,22 +438,29 @@ describe("gathering highlights' sparkles", function()
 			{ label.name.shown, label.name.text, label.name.font, label.name.shadowOffset })
 		assert.same({ 1, 1, 1 }, label.name.color)
 		assert.same({ "BOTTOM", label.name, "TOP", 0, 4 }, label.icon.points[1])
-		-- Fully opaque, whatever the stars' brightness.
+		-- Fully opaque, whatever the stars' brightness; no plate under it.
 		assert.same({ true, 1 }, { label.ignoresParentAlpha, label.alpha })
-		assert.is_false(label.backdrop.shown)
+		assert.is_false(label.plate.shown)
+		-- The icon and the name over the plate.
+		assert.is_true(label.front.level > label.plate.level)
 		-- The game's own icon stays off over it.
 		assert.equals("0", Test.state.consoleVars.SoftTargetIconInteract)
 	end)
 
+	-- A value of the look the profile uses (Looks.lua).
+	local function set(path, key, value)
+		return ns.Highlights.Looks.Set("Default", path, key, value)
+	end
+
 	it("keep the icon and the name at their own opacity, not the stars'", function()
 		target(HERB)
 		local frame = Sparkles.Create()
-		module:Set("labelOpacity", 60)
+		set("label", "opacity", 60)
 		assert.equals(0.6, frame.label.alpha)
-		module:Set("label", "icon")
+		set("label", "show", "icon")
 		assert.equals(0.6, frame.label.alpha)
 		-- Never quite gone; and the stars out of reach leave it as it is.
-		module:Set("labelOpacity", 0)
+		set("label", "opacity", 0)
 		assert.equals(0.1, frame.label.alpha)
 		Sparkles.Show(plate, "far", module:Look(), module:Stars())
 		frame.scripts.OnUpdate(frame, 1)
@@ -463,7 +470,7 @@ describe("gathering highlights' sparkles", function()
 	it("light the stars at the player's intensity, out of reach and locked by the same share of it", function()
 		target(HERB)
 		local frame = Sparkles.Create()
-		module:Set("intensity", 50)
+		set("sparkles", "intensity", 50)
 		frame.scripts.OnUpdate(frame, 1)
 		assert.equals(0.5, frame.alpha)
 		Sparkles.Show(plate, "locked", module:Look(), module:Stars())
@@ -471,11 +478,11 @@ describe("gathering highlights' sparkles", function()
 			frame.scripts.OnUpdate(frame, 0.1)
 		end
 		assert.equals(0.15, frame.alpha)
-		module:Set("intensity", 5)
+		set("sparkles", "intensity", 5)
 		assert.equals(0.1, module:Intensity())
 	end)
 
-	it("tint the stars in the player's colour, gold by default", function()
+	it("tint the stars in the look's colour, gold by default", function()
 		target(HERB)
 		local frame = Sparkles.Create()
 		local function colors()
@@ -487,48 +494,133 @@ describe("gathering highlights' sparkles", function()
 		end
 		local gold = table.concat({ 1, 209 / 255, 0 }, ",")
 		assert.same({ gold, gold, gold, gold, gold, gold }, colors())
-		module:Set("starColor", "33ccff")
+		set("sparkles", "color", "33ccff")
 		local blue = table.concat({ 0.2, 0.8, 1 }, ",")
 		assert.same({ blue, blue, blue, blue, blue, blue }, colors())
-		module:Set("starColor", "sky")
-		assert.same({ gold, gold, gold, gold, gold, gold }, colors())
+		-- What is not a colour stays out of the look.
+		assert.same({ nil, "value" }, { set("sparkles", "color", "sky") })
+		assert.same({ blue, blue, blue, blue, blue, blue }, colors())
 	end)
 
-	it("show the icon alone at the centre, or nothing, as the player chooses", function()
+	it("show the icon alone at the centre, or nothing, as the look says", function()
 		target(HERB)
 		local label = Sparkles.Create().label
-		module:Set("label", "icon")
+		set("label", "show", "icon")
 		assert.same({ true, true, false }, { label.shown, label.icon.shown, label.name.shown })
 		assert.same({ "CENTER", label, "CENTER", 0, 0 }, label.icon.points[1])
-		module:Set("label", "none")
+		set("label", "show", "none")
 		assert.is_false(label.shown)
-		module:Set("label", "name")
+		set("label", "show", "name")
 		assert.same({ true, true }, { label.shown, label.name.shown })
 	end)
 
-	it("write the name in the chosen size, colour and style", function()
-		target(HERB)
-		local name, backdrop = Sparkles.Create().label.name, Sparkles.Create().label.backdrop
-		module:Set("textSize", 18)
-		module:Set("textColor", "33ccff")
-		assert.same({ 18, { 0.2, 0.8, 1 } }, { name.font[2], name.color })
-		module:Set("textStyle", "shadow")
-		assert.same({ "", { 1, -1 }, false }, { name.font[3], name.shadowOffset, backdrop.shown })
-		module:Set("textStyle", "thick")
-		assert.same({ "THICKOUTLINE", { 0, 0 } }, { name.font[3], name.shadowOffset })
-		module:Set("textStyle", "backdrop")
-		assert.same({ "", { 1, -1 }, true }, { name.font[3], name.shadowOffset, backdrop.shown })
-		-- Around the text's own edges, whatever its width.
-		assert.same({ { "TOPLEFT", name, "TOPLEFT", -4, 2 }, { "BOTTOMRIGHT", name, "BOTTOMRIGHT", 4, -2 } }, backdrop.points)
-	end)
-
-	it("fall back to the defaults for a size, colour or style a profile text brought that is not valid", function()
+	it("write the name in the look's size, colour and style, with a plate close around it when asked", function()
 		target(HERB)
 		local name = Sparkles.Create().label.name
-		module:Set("textSize", 40)
-		module:Set("textColor", "gold")
-		module:Set("textStyle", "glitter")
-		assert.same({ 24, { 1, 1, 1 }, "OUTLINE" }, { name.font[2], name.color, name.font[3] })
+		set("text", "size", 18)
+		set("text", "color", "33ccff")
+		assert.same({ 18, 0.2, 0.8, 1 }, { name.font[2], name.color[1], name.color[2], name.color[3] })
+		set("text", "style", "shadow")
+		assert.same({ "", { 1, -1 } }, { name.font[3], name.shadowOffset })
+		set("text", "style", "thick")
+		assert.same({ "THICKOUTLINE", { 0, 0 } }, { name.font[3], name.shadowOffset })
+		assert.is_nil(name.lookPlate)
+		set("text", "plate", true)
+		-- Around the text's own edges, whatever its width.
+		assert.same({ true, { "TOPLEFT", name, "TOPLEFT", -4, 2 }, { "BOTTOMRIGHT", name, "BOTTOMRIGHT", 4, -2 } },
+			{ name.lookPlate.shown, name.lookPlate.points[1], name.lookPlate.points[2] })
+	end)
+
+	it("bring a size into range and refuse a colour or a style the name cannot have", function()
+		target(HERB)
+		local name = Sparkles.Create().label.name
+		assert.equals(24, set("text", "size", 40))
+		assert.same({ nil, "value" }, { set("text", "color", "gold") })
+		assert.same({ nil, "value" }, { set("text", "style", "glitter") })
+		assert.same({ 24, 1, 1, 1, "OUTLINE" }, { name.font[2], name.color[1], name.color[2], name.color[3], name.font[3] })
+	end)
+
+	it("lay the name out beside the icon or above it, the icon at the look's size and height", function()
+		target(HERB)
+		local frame = Sparkles.Create()
+		local label = frame.label
+		set("name", "place", "left")
+		set("name", "gap", 8)
+		assert.same({ { "CENTER", label, "CENTER", 0, 0 }, { "RIGHT", label.icon, "LEFT", -8, 0 } },
+			{ label.icon.points[1], label.name.points[1] })
+		set("name", "place", "above")
+		assert.same({ { "CENTER", label, "CENTER", 0, 0 }, { "TOP", label.name, "BOTTOM", 0, -8 } },
+			{ label.name.points[1], label.icon.points[1] })
+		set("icon", "size", 32)
+		set("icon", "height", 10)
+		assert.same({ 32, 32, { "CENTER", frame, "CENTER", 0, 55 } }, { label.icon.width, label.icon.height, label.points[1] })
+	end)
+
+	it("lay the label out again only when the look or what shows changes, not on every tick", function()
+		target(HERB)
+		local laid, layout = 0, Sparkles.Layout
+		Sparkles.Layout = function(...)
+			laid = laid + 1
+			return layout(...)
+		end
+		for _ = 1, 5 do
+			module:Evaluate(true)
+		end
+		assert.equals(0, laid)
+		set("icon", "size", 30)
+		assert.equals(1, laid)
+		-- No name any more: laid out again, the icon alone.
+		Test.state.softInteractName = ""
+		module:Evaluate(true)
+		assert.equals(2, laid)
+		Sparkles.Layout = layout
+	end)
+
+	it("lay a plate under the icon and the name together, as the look's box", function()
+		target(HERB)
+		local label = Sparkles.Create().label
+		set("plate", "fill", "color")
+		set("plate", "border", "line")
+		assert.is_true(label.plate.shown)
+		-- From over the icon to under the name, the name's width and a little more.
+		assert.same({ { "TOP", label.icon, "TOP", 0, 4 }, { "BOTTOM", label.name, "BOTTOM", 0, -4 } },
+			{ label.plate.points[1], label.plate.points[2] })
+		set("plate", "fill", "none")
+		set("plate", "border", "none")
+		assert.is_false(label.plate.shown)
+	end)
+
+	it("lay the plate around both the icon and the name, the wider or the taller of them", function()
+		local function anchors(box, point)
+			local found = {}
+			for _, anchor in ipairs(box.points) do
+				if anchor[1] == point then
+					found[#found + 1] = anchor[2]
+				end
+			end
+			return found
+		end
+		set("icon", "size", 48)
+		target({ isObject = true, isDead = false, cursor = 3, inReach = true, name = "Tin" })
+		local label = Sparkles.Create().label
+		-- A short name under a big icon: as wide as the icon.
+		assert.same({ { label.icon }, { label.icon } }, { anchors(label.plate, "LEFT"), anchors(label.plate, "RIGHT") })
+		-- A long one: as wide as the name, without laying the label out again.
+		target(HERB)
+		assert.same({ { label.name }, { label.name } }, { anchors(label.plate, "LEFT"), anchors(label.plate, "RIGHT") })
+		-- A name the client keeps secret is not measured: the plate goes by it.
+		Test.state.softInteractName = { secret = true }
+		target({ isObject = true, isDead = false, cursor = 3, inReach = true })
+		assert.same({ label.name }, anchors(label.plate, "LEFT"))
+		Test.state.softInteractName = nil
+		-- Beside a small icon, a big text: as tall as the text.
+		set("icon", "size", 12)
+		set("text", "size", 24)
+		set("name", "place", "right")
+		target(HERB)
+		assert.same({ { label.name }, { label.name } }, { anchors(label.plate, "TOP"), anchors(label.plate, "BOTTOM") })
+		set("text", "size", 10)
+		assert.same({ label.icon }, anchors(label.plate, "TOP"))
 	end)
 
 	it("show a name the client keeps secret, and the icon alone when there is no name", function()
@@ -588,7 +680,7 @@ describe("gathering highlights on the options page", function()
 			texts[#texts + 1] = tostring(entry.text)
 		end
 		assert.is_truthy(table.concat(texts, "|"):find(
-			"Highlight Lootable Objects|Intensity|Sparkle Color|What to Highlight|Quest Objects|Herbs|Chests|Ore|Corpses to Skin|Only What You Can Gather",
+			"Highlight Lootable Objects|Highlight Look|What to Highlight|Quest Objects|Herbs|Chests|Ore|Corpses to Skin|Only What You Can Gather",
 			1, true))
 		-- The kinds two to a row, quest objects and chests on the left, herbs and ore on the right at the
 		-- rows' control column, each in a cell of its own (the hover lights only the cell); the
@@ -615,37 +707,27 @@ describe("gathering highlights on the options page", function()
 		ore.scripts.OnClick(ore)
 		assert.is_false(ns.Storage:Get("Highlights", "ore"))
 		assert.is_true(ns.Modules:Get("Highlights"):Validate("chests", false))
-		-- Above the object: the choice, and the name's three settings under it, greyed without the name.
-		assert.is_truthy(table.concat(texts, "|"):find("Only What You Can Gather|Above the Object|Opacity|Text Size|Text Color|Text Style",
-			1, true))
+		-- The look right under the switch, with Edit; what to highlight under its heading, a bigger gap before it.
 		local kinds = {}
 		for _, entry in ipairs(page.items) do
 			local text = entry.text
-			if text == "Intensity" or text == "Sparkle Color" or text == "What to Highlight" or text == "Above the Object"
-				or text == "Opacity" or text == "Text Size" or text == "Text Color" or text == "Text Style" then
+			if text == "Highlight Look" or text == "What to Highlight" then
 				kinds[#kinds + 1] = entry.kind .. "@" .. entry.indent .. "+" .. entry.gap
 			end
 		end
-		-- The stars' settings right under the switch; what to highlight under its heading, and what shows
-		-- above the object, a bigger gap before each.
-		assert.same({ "slider@24+6", "color@24+6", "heading@24+16", "choice@24+16", "slider@48+6", "slider@48+6", "color@48+6",
-			"choice@48+6" }, kinds)
-		local function label(text)
-			for _, entry in ipairs(page.items) do
-				if entry.text == text then
-					return entry.region.label
-				end
-			end
-		end
-		assert.equals("GameFontNormal", label("Text Size").fontObject)
-		ns.Storage:Set("Highlights", "label", "icon")
-		assert.same({ "GameFontNormal", "GameFontDisable", "GameFontDisable", "GameFontDisable" },
-			{ label("Opacity").fontObject, label("Text Size").fontObject, label("Text Color").fontObject, label("Text Style").fontObject })
-		ns.Storage:Set("Highlights", "label", "none")
-		assert.equals("GameFontDisable", label("Opacity").fontObject)
-		local defaults = ns.Modules:Get("Highlights").defaults
-		assert.same({ 100, "ffd100", "name", 100, 12, "ffffff", "outline" }, { defaults.intensity, defaults.starColor, defaults.label,
-			defaults.labelOpacity, defaults.textSize, defaults.textColor, defaults.textStyle })
+		assert.same({ "row@24+6", "heading@24+16" }, kinds)
+		local dropdown, edit = page.highlightLook, page.highlightLookEdit
+		page:Refresh()
+		assert.same({ true, true }, { dropdown:IsEnabled(), edit:IsEnabled() })
+		-- Edit opens the look the profile uses.
+		edit.scripts.OnClick(edit)
+		assert.is_true(ns.Highlights.LookWindow.IsShown())
+		ns.Storage:Set("Highlights", "enabled", false)
+		page:Refresh()
+		assert.same({ false, false }, { dropdown:IsEnabled(), edit:IsEnabled() })
+		-- What shows above the object and how is the look's now.
+		assert.same({ "Default" }, { ns.Modules:Get("Highlights").defaults.look })
+		assert.is_nil(ns.Modules:Get("Highlights").defaults.textSize)
 		SettingsAPI.Install()
 		ns = Loader.Start(Loader.LoadAddon({ skip = {} }))
 		texts = {}
@@ -653,5 +735,90 @@ describe("gathering highlights on the options page", function()
 			texts[#texts + 1] = tostring(entry.text)
 		end
 		assert.is_falsy(table.concat(texts, "|"):find("Highlight Lootable Objects", 1, true))
+	end)
+end)
+
+describe("the highlights' looks", function()
+	local ns, Looks, Window
+
+	before_each(function()
+		SettingsAPI.Install()
+		ns = Loader.Start(Loader.LoadAddon({ gameType = "camelot", skip = {} }))
+		Looks, Window = ns.Highlights.Looks, ns.Highlights.LookWindow
+	end)
+
+	it("draw the highlights as 0.7 did by default", function()
+		local look = Looks.Get("Default")
+		assert.same({ intensity = 100, color = "ffd100" }, look.sparkles)
+		assert.same({ "name", 100, 24, 0, "below", 4 }, { look.label.show, look.label.opacity, look.icon.size, look.icon.height,
+			look.name.place, look.name.gap })
+		assert.same({ 12, "own", "ffffff", "outline", false }, { look.text.size, look.text.colorMode, look.text.color, look.text.style,
+			look.text.plate })
+		assert.same({ "none", "none" }, { look.plate.fill, look.plate.border })
+	end)
+
+	it("are none on retail, where there are no highlights", function()
+		local retail = Loader.Start(Loader.LoadAddon())
+		assert.is_nil(retail.Highlights and retail.Highlights.Looks)
+		assert.is_nil(retail.LookStore.Get("highlights"))
+	end)
+
+	it("open in their window with two tabs and a sample drawn in the look", function()
+		assert.is_true(Window.Open())
+		local frame = Window.window
+		assert.same({ "Highlight Look: Default", "Sparkles", "Icon and Name" }, { frame.title, frame.tab1.text, frame.tab2.text })
+		local sample = frame.sample
+		assert.same({ 6, [[Interface\Cursor\GatherHerbs]], "Peacebloom" }, { #sample.stars, sample.label.icon.texture,
+			sample.label.name.text })
+		-- A control changes the look; the sample follows.
+		Window.Control("sparkles", "intensity").slider.callbacks.OnValueChanged[1](nil, 40)
+		assert.same({ 40, 0.4 }, { Looks.Value("Default", "sparkles", "intensity"), sample.alpha })
+		Looks.Set("Default", "sparkles", "color", "00ff00")
+		assert.same({ 0, 1, 0 }, sample.stars[1].vertex)
+		-- The icon alone: the name's settings grey, the icon's stay.
+		Looks.Set("Default", "label", "show", "icon")
+		assert.same({ false, false, true }, { Window.Control("name", "place").choice.enabled, Window.Control("text", "size").slider.enabled,
+			Window.Control("icon", "size").slider.enabled })
+		assert.is_false(sample.label.name.shown)
+		Looks.Set("Default", "label", "show", "none")
+		assert.same({ false, false }, { sample.label.shown, Window.Control("label", "opacity").slider.enabled })
+	end)
+
+	it("let each profile use a look of its own, the stars following", function()
+		Looks.store:Create("Quiet")
+		Looks.Set("Quiet", "sparkles", "intensity", 50)
+		Window.Open("Quiet")
+		local frame = Window.window
+		assert.is_true(frame.apply.shown)
+		frame.apply.scripts.OnClick(frame.apply)
+		assert.same({ "Quiet", 0.5 }, { Looks.store:Current("look"), ns.Modules:Get("Highlights"):Intensity() })
+		-- Another profile: the default look, and the highlights drawn again.
+		local module, drawn = ns.Modules:Get("Highlights"), 0
+		module.Evaluate = function()
+			drawn = drawn + 1
+		end
+		ns.Profiles.Create("Other")
+		ns.Profiles.Switch("Other")
+		assert.same({ 1, true }, { module:Intensity(), drawn > 0 })
+	end)
+
+	it("take 0.7's sparkles and what shows above the object, profiles with the same ones sharing a look", function()
+		local db = ns.Migrations.Run(ns.Migrations.account, dofile("tests/fixtures/saved_0_7.lua")().LootomanDB)
+		-- Raid, then Solo by name: both had the name larger with a backdrop.
+		assert.same({
+			Raid = { text = { size = 14, style = "shadow", plate = true } },
+			Party = { sparkles = { intensity = 60, color = "00ff00" }, label = { show = "icon" } },
+		}, db.sections.highlightLooks)
+		local profiles = db.profiles
+		assert.same({ "Raid", "Raid", "Party" }, { profiles.Raid.modules.Highlights.look, profiles.Solo.modules.Highlights.look,
+			profiles.Party.modules.Highlights.look })
+		assert.same({ nil, nil }, { profiles.Raid.modules.Highlights.textSize, profiles.Party.modules.Highlights.starColor })
+		assert.is_nil(profiles.Default.modules)
+		-- And drawn as they were.
+		SettingsAPI.Install()
+		ns = Loader.Start(Loader.LoadAddon({ gameType = "camelot", skip = {} }), { LootomanDB = db })
+		ns.Profiles.Switch("Party")
+		local look = ns.Highlights.Looks.Current()
+		assert.same({ 60, "00ff00", "icon" }, { look.sparkles.intensity, look.sparkles.color, look.label.show })
 	end)
 end)

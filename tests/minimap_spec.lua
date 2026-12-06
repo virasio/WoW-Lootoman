@@ -1,13 +1,14 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local UI = require("tests.mocks.UI")
 
 describe("minimap icon", function()
 	local ns, Test, Icon, button, compartment, opened, minimap, settings
 
-	local function start(saved)
+	local function start(saved, gameType)
 		settings = SettingsAPI.Install()
-		ns = Loader.LoadAddon({ skip = {} })
+		ns = Loader.LoadAddon({ skip = {}, gameType = gameType })
 		Test = ns.Compat.Test
 		minimap = UI.NewFake(Loader.ui.UIParent)
 		minimap:SetSize(198, 198)
@@ -106,26 +107,48 @@ describe("minimap icon", function()
 		assert.equals(1, opened)
 		button.scripts.OnClick(button, "RightButton")
 		local entries = Loader.ui.contextMenu.entries
-		assert.same({ "Options", "Loot Feed Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
-			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text })
+		assert.same({ "Options", "Loot Feed Look", "Loot Rolls Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
+			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text })
 		entries[1].callback()
 		assert.equals(2, opened)
 		entries[2].callback()
 		assert.is_true(ns.Modules:Get("LootFeed").LookWindow.window.shown)
+		-- The loot rolls' look: the profile's look of the Loot Rolls window.
+		entries[3].callback()
+		local RollLookWindow = ns.Rolls.LookWindow
+		assert.same({ true, "windowLook" }, { RollLookWindow.IsShown(), RollLookWindow.shell.key })
+		assert.same({}, entries[3].entries)
 		local junk = 0
 		ns.Bus:On("OpenJunkWindow", "test", function() junk = junk + 1 end)
-		entries[3].callback()
+		entries[4].callback()
 		assert.equals(1, junk)
-		entries[6].callback()
+		entries[7].callback()
 		assert.is_true(ns.BugReportWindow.Frame().shown)
 		-- The loot rolls' history.
-		entries[5].callback()
+		entries[6].callback()
 		assert.is_true(ns.Rolls.HistoryWindow.Frame().shown)
 		-- The loot rolls' ninja rules, while the detection is on; the demo is no player's entry.
-		assert.same({}, entries[4].entries)
+		assert.same({}, entries[5].entries)
 		ns.Storage:Set("Rolls", "ninja", true)
-		entries[4].callback()
+		entries[5].callback()
 		assert.is_true(ns.Rolls.NinjaRules.Frame().shown)
+	end)
+
+	it("opens the highlight look from its entry on WoW Forever, which has the highlights, or asks to turn them on", function()
+		start(nil, "camelot")
+		button.scripts.OnClick(button, "RightButton")
+		local entries = Loader.ui.contextMenu.entries
+		assert.same({ "Options", "Loot Feed Look", "Highlight Look", "Loot Rolls Look", "Junk", "Ninja Rules", "Roll History", "Bug Report" },
+			{ entries[1].text, entries[2].text, entries[3].text, entries[4].text, entries[5].text, entries[6].text, entries[7].text,
+				entries[8].text })
+		entries[3].callback()
+		assert.is_true(ns.Highlights.LookWindow.IsShown())
+		ns.Highlights.LookWindow.shell.frame:Hide()
+		ns.Modules:SetEnabled("Highlights", false)
+		entries[3].callback()
+		local popup = settings.popups[#settings.popups]
+		assert.equals("Highlight Lootable Objects", popup.data.text_arg1)
+		assert.is_false(ns.Highlights.LookWindow.IsShown())
 	end)
 
 	it("asks to turn on a feature that is off, from its entry, with Options and Cancel", function()
@@ -135,13 +158,14 @@ describe("minimap icon", function()
 			local popup = settings.popups[#settings.popups]
 			return popup.which, popup.data.text_arg1, popup.data.acceptText, popup.data.cancelText, popup.data
 		end
-		-- The detection off, the loot rolls on.
-		local which, first, accept, cancel = ask(4)
-		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters", "Options", "Cancel" }, { which, first, accept, cancel })
-		ns.Modules:SetEnabled("Rolls", false)
-		assert.equals("Track Loot Rolls", select(2, ask(4)))
+		-- The detection off; then the history too, with every part of the loot rolls.
+		local which, first, accept, cancel = ask(5)
+		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters (Beta)", "Options", "Cancel" }, { which, first, accept, cancel })
+		RollsHelper.Off(ns)
+		assert.equals("Detect Ninja Looters (Beta)", select(2, ask(5)))
+		assert.equals("Keep the Roll History", select(2, ask(6)))
 		ns.Modules:SetEnabled("Junk", false)
-		assert.equals("Enable Junk Management", select(2, ask(3)))
+		assert.equals("Enable Junk Management", select(2, ask(4)))
 		ns.Modules:SetEnabled("LootFeed", false)
 		local _, label, _, _, data = ask(2)
 		assert.equals("Show the Loot Feed", label)

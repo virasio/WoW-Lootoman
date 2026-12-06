@@ -15,12 +15,14 @@ local Bus, Compat, L, Modules, Profiles, Storage, Text = ns.Bus, ns.Compat, ns.L
 -- name is taken is kept as both, replaces the player's, or is left for the
 -- player's ("both", "replace", "keep").
 --
--- The text is "LTM2:" and the encoded table { format = 2, addon = <version>,
+-- The text is "LTM3:" and the encoded table { format = 3, addon = <version>,
 -- sections = { [part] = data }, collections = { [collection] = { [item] =
 -- data } } } (Compat.Encode). A text of an older format is turned into the
 -- current one as it is read, by the upgrades its parts' owners register
 -- (Share.RegisterUpgrade): format 1, of 0.1 to 0.4, held the loot feed's
--- settings and row layouts, which became feed looks.
+-- settings and row layouts, which became feed looks; format 2, of 0.5 to
+-- 0.7, held how the loot rolls' window and the highlights look in their
+-- settings, which became their looks.
 --
 -- Reading never trusts the text: it must decompress into no more than
 -- MAX_DATA bytes and be plain data (no deeper than MAX_DEPTH, no more than
@@ -30,7 +32,7 @@ local Bus, Compat, L, Modules, Profiles, Storage, Text = ns.Bus, ns.Compat, ns.L
 -- clean function. What does not pass is left out and counted.
 local Share = {
 	PREFIX = "LTM",
-	FORMAT = 2,
+	FORMAT = 3,
 	MAX_LENGTH = 100000,
 	-- Texts of 0.3 and 0.3.5 can hold bar sets, whose stacks' members sit ten
 	-- levels down; such a text is still read for its other parts.

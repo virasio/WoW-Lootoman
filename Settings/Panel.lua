@@ -171,6 +171,21 @@ function MainPage:Add(kind, region, height, options)
 	return region
 end
 
+-- A grey line of text, wrapped to the page's width, such as a warning under
+-- an option; shown only while visible() says so. options: indent, visible,
+-- gap.
+function MainPage:AddNote(text, options)
+	options = options or {}
+	local note = self:Area():CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	note:SetJustifyH("LEFT")
+	note:SetWordWrap(true)
+	note:SetText(text)
+	return self:Add("note", note, 0, { indent = (options.indent or 0) + Panel.LABEL_X, text = text, visible = options.visible,
+		gap = options.gap or 2, wide = true, measure = function()
+			return math.ceil(note:GetStringHeight())
+		end })
+end
+
 function MainPage:AddDivider()
 	local divider = self:Area():CreateTexture(nil, "ARTWORK")
 	divider:SetAtlas("Options_HorizontalDivider", true)
@@ -327,7 +342,7 @@ end
 
 -- A choice of a module setting: its label, then a dropdown (NewDropdown)
 -- with a radio for each choice ({ value, label }). options: indent, gap,
--- requires, enabledWhen, tooltip. Returns the dropdown.
+-- requires, enabledWhen, tooltip, visible. Returns the dropdown.
 function MainPage:AddChoice(module, key, label, choices, options)
 	options = options or {}
 	local row = self:NewRow()
@@ -342,7 +357,7 @@ function MainPage:AddChoice(module, key, label, choices, options)
 		end
 	end)
 	self:AddRow(label, dropdown, { indent = options.indent, gap = options.gap, height = Panel.DROPDOWN_HEIGHT, tooltip = options.tooltip,
-		kind = "choice" })
+		kind = "choice", visible = options.visible })
 	self:OnRefresh(function()
 		local isEnabled = enabled(options.requires, options.enabledWhen)
 		setTextEnabled(row.label, isEnabled)
@@ -610,7 +625,8 @@ end
 
 -- A module's block on the main page: its switch (with switchNote, a text
 -- under it, or a function that gives it or nil as the page is built), or its
--- title for a module that has none (switchLabel = false); then what goes
+-- title for a module that has none (switchLabel = false; its heading, in the
+-- checkboxes' font, when it gives one); then what goes
 -- under it, indented: the module's main settings, which can be changed only
 -- while it is on. A main setting is a heading (label) over a group of them,
 -- a checkbox (with note), checkboxes in columns (items, columns), a choice
@@ -625,7 +641,10 @@ end
 local function addModule(page, module, indent, parent, parentWhen)
 	indent = indent or 0
 	local requires
-	if module.switchLabel == false then
+	if module.switchLabel == false and module.heading then
+		-- A heading in the checkboxes' font, over settings that each work alone.
+		page:AddHeading(module.heading, { indent = indent })
+	elseif module.switchLabel == false then
 		local title = page:Area():CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
 		title:SetText(module.title)
 		page:Add("title", title, 20, { text = module.title, gap = 10, indent = indent })
@@ -653,7 +672,7 @@ local function addModule(page, module, indent, parent, parentWhen)
 				columns = setting.columns })
 		elseif setting.kind == "choice" then
 			page:AddChoice(module.name, setting.key, setting.label, setting.choices, { indent = settingIndent, gap = setting.gap,
-				requires = requires, enabledWhen = setting.enabledWhen, tooltip = setting.tooltip })
+				requires = requires, enabledWhen = setting.enabledWhen, tooltip = setting.tooltip, visible = setting.visible })
 		elseif setting.kind == "slider" then
 			page:AddSlider(module.name, setting.key, setting.label, setting, { indent = settingIndent, gap = setting.gap, requires = requires,
 				enabledWhen = setting.enabledWhen, tooltip = setting.tooltip })

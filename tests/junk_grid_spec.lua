@@ -205,7 +205,7 @@ describe("item grid", function()
 			"Drag out: test" }, tooltip.lines)
 		assert.is_true(tooltip.shown)
 		sword.scripts.OnEnter(sword)
-		assert.same({ "Auction price: 500 copper", "Drag it to Junk to mark it as junk.", "Drag out: test" }, tooltip.lines)
+		assert.same({ "Auction price (Auctionator): 500 copper", "Drag it to Junk to mark it as junk.", "Drag out: test" }, tooltip.lines)
 	end)
 
 	it("closes with Escape", function()

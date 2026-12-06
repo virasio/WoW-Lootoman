@@ -135,6 +135,47 @@ function Demo.Context(card, group, otherLink)
 	return context
 end
 
+-- A made-up roll of five for the look windows' samples and the Loot Rolls
+-- window in Edit Mode: kind "choose", still to choose on, with its buttons
+-- and its timer most of the way to go; "chosen", rolled and won; "raid", a
+-- roll of twenty going on. Nothing in it goes to the game.
+function Demo.SampleView(kind)
+	local items = Demo.Items()
+	local raid = kind == "raid"
+	local players = Demo.NewPlayers(raid and Demo.RAID or 5, kind == "chosen" and 2 or 1, not raid)
+	local choices = { STATE.NEED, STATE.GREED, STATE.PASS, STATE.GREED, STATE.NEED }
+	for index, player in ipairs(players) do
+		local choice = choices[(index - 1) % #choices + 1]
+		if kind == "choose" and player.isSelf then
+			choice = STATE.NONE
+		end
+		player.state = choice
+		player.roll = (choice == STATE.NEED or choice == STATE.GREED) and (17 + (index * 29) % 83) or nil
+	end
+	local view = { rollID = "sample-" .. kind, link = items[raid and 2 or 1], bound = true, demo = true, players = players,
+		item = { canNeed = true, canGreed = true } }
+	if kind == "choose" then
+		view.choosable, view.timer, view.timerTotal = true, 0.7, 60000
+		view.timeShare = function()
+			return 0.7
+		end
+	elseif kind == "chosen" then
+		local best
+		for _, player in ipairs(players) do
+			if player.state == STATE.NEED and (not best or player.roll > best.roll) then
+				best = player
+			end
+		end
+		if best then
+			best.isWinner = true
+			view.winner = { guid = best.guid, name = best.name, class = best.class }
+		end
+	end
+	local card = { view = view }
+	ns.Rolls.Marks.Add(view, Demo.Context(card, not raid, items[raid and 1 or 2]))
+	return view
+end
+
 -- Edit Mode shows the roll frames' look-alikes (the roll frames' module's)
 -- where the moved frames will stand; while the loot rolls are on, a panel of
 -- made-up choices stands beside each, at its right, on the look-alikes'
@@ -156,7 +197,7 @@ function Demo.Preview(frames, strata, level)
 		local card = { view = view }
 		card.context = Demo.Context(card, group, items[group and 2 or 1])
 		ns.Rolls.Marks.Add(view, card.context)
-		Panel.Show(panel, frame, view, "right")
+		Panel.Show(panel, frame, view, nil, ns.Rolls.Looks.Panel())
 	end
 end
 

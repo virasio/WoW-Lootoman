@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 
 -- Rolling in the Loot Rolls window while the game's roll frames are kept
@@ -57,7 +58,7 @@ describe("rolling in the Loot Rolls window", function()
 
 	before_each(function()
 		start()
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+		ns.Storage:Set("Rolls", "rollIn", "window")
 	end)
 
 	it("opens as a roll starts, whatever its option says, with the roll on top, its buttons and its timer", function()
@@ -193,7 +194,7 @@ describe("rolling in the Loot Rolls window", function()
 	it("closes without asking as the loot rolls turn off", function()
 		roll(7, HELM, "Mail Helm")
 		local count = #settings.popups
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		Test.Advance(0)
 		assert.is_false(window:IsShown())
 		-- Only the reload's question: the game's frames are away.

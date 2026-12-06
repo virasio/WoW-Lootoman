@@ -1,24 +1,46 @@
 local _, ns = ...
 local Compat, L = ns.Compat, ns.L
 
--- The loot rolls, while Track Loot Rolls is on: the model of the rolls and
--- the loot history (Model.lua, with the chat as a fallback, Chat.lua), and
--- every drop seen in a group in the history by group (History.lua,
--- Groups.lua). While Show Who Rolled What is on, a panel at the side of each
--- of the game's roll frames, with who chose what on that roll and rolled
--- what, in class colours, as it happens (Panel.lua). The game's roll frames
--- keep working as they do: the module only hooks their showing and hiding,
--- and the player's choice; unless the player keeps them away (Hide the
--- Game's Roll Frames, with the Loot Rolls window on), and then rolls in the
--- Loot Rolls window (LiveWindow.lua).
+-- The loot rolls: the model of the rolls and the loot history (Model.lua,
+-- with the chat as a fallback, Chat.lua), and, while Keep the Roll History is
+-- on, every drop seen in a group in the history by group (History.lua,
+-- Groups.lua). A roll is shown one of two ways (Roll In): in the game's roll
+-- frames, which keep working as they do (the module only hooks their showing
+-- and hiding, and the player's choice), with a panel at the side of each
+-- while Show Who Rolled What is on (Panel.lua), moved in Edit Mode while its
+-- own module is on (RollFrames), and the Loot Rolls window after the choice
+-- while its option is on; or in the Loot Rolls window, the game's frames kept
+-- away (LiveWindow.lua). No switch: the module runs while any of its options
+-- is on.
+local function rollsWanted()
+	local Storage = ns.Storage
+	for _, key in ipairs({ "history", "panels", "liveWindow", "ninja" }) do
+		if Storage:Get("Rolls", key) == true then
+			return true
+		end
+	end
+	return Storage:Get("Rolls", "rollIn") == "window" or Storage:Get("RollFrames", "enabled") == true
+end
+
+local function gameFrames()
+	return ns.Storage:Get("Rolls", "rollIn") ~= "window"
+end
+
 local Rolls = ns.Modules:Register({
 	name = "Rolls",
 	title = L["Loot rolls"],
-	switchLabel = L["Track Loot Rolls"],
-	description = L["Follows the loot rolls in your groups and keeps them in the roll history; everything under it works only while it is on."],
-	switchNote = L["Every roll in your group goes into the roll history."],
+	heading = L["Loot Rolls"],
+	switchLabel = false,
+	wanted = rollsWanted,
+	wantedBy = { "history", "panels", "liveWindow", "ninja", "rollIn" },
 	defaults = {
+		-- Never off: what runs is up to the options below (rollsWanted).
 		enabled = true,
+		-- How a roll is shown: in the game's roll frames, or in the Loot Rolls
+		-- window with the game's frames kept away.
+		rollIn = "game",
+		-- Every drop in the group kept in the roll history.
+		history = true,
 		-- The panels beside the game's roll frames.
 		panels = true,
 		-- Ninja detection, off until the player turns it on, and its checks.
@@ -33,53 +55,48 @@ local Rolls = ns.Modules:Register({
 		minQuality = 2,
 		spareFriends = true,
 		summary = true,
-		-- The live window, where the game does not open its own loot history
-		-- window; its background's opacity (per cent) and its border.
+		-- With the game's frames, the Loot Rolls window after the player's
+		-- choice, where the game does not open its own loot history window.
 		liveWindow = true,
-		windowOpacity = 100,
-		windowBorder = true,
-		-- The game's roll frames kept away, while the live window is on: the
-		-- rolls in the Loot Rolls window.
-		hideGameFrames = false,
+		-- The looks the Loot Rolls window and the Roll Panel draw with (Looks.lua).
+		windowLook = "Default",
+		panelLook = "Default",
 		-- The roll history's filters.
 		historyMinQuality = 2,
 		historyMarkedOnly = false,
 	},
-	-- At the right end of the switch's row: the roll history.
-	switchButton = {
-		label = L["Roll History"],
-		tooltip = L["Opens the rolls kept in your groups: who chose what, who won and with which button."],
-		align = "right",
-		onClick = function()
-			ns.Rolls.HistoryWindow.Open()
-		end,
-	},
-	-- Under the switch: the Loot Rolls window, and under it its background's
-	-- opacity, its border and hiding the game's frames; while no addon gives advice on whether to need, where to get
-	-- one (Forever Leveling BiS on its client, else Pawn); the panels beside the game's frames (not while they are hidden:
-	-- the window shows the same); moving those frames (a module of its own);
-	-- the detection's checkbox with the Ninja Rules button beside it. The
-	-- demo is a debug command's, not the player's.
+	-- How a roll is shown, and with the game's frames their three options;
+	-- while no addon gives advice on whether to need, where to get one (Forever
+	-- Leveling BiS on its client, else Pawn); keeping the history, with the
+	-- Roll History button at the right end of its row; the detection with the
+	-- Ninja Rules button beside it. The demo is a debug command's, not the
+	-- player's.
 	mainSettings = {
-		{ kind = "checkbox", key = "liveWindow", label = L["Show the Loot Rolls Window"],
+		{ kind = "choice", key = "rollIn", label = L["Roll In"],
+			tooltip = L["Where you roll: the game's roll frames, with what Lootoman adds to them, or the Loot Rolls window with its own buttons, the game's frames hidden. Going back to the game's frames needs a reload."],
+			choices = { { "game", L["The Game's Roll Frames"] }, { "window", L["The Loot Rolls Window"] } } },
+		{ kind = "module", name = "RollFrames", level = 2, enabledWhen = gameFrames },
+		{ kind = "checkbox", key = "panels", label = L["Show Who Rolled What"], level = 2,
+			tooltip = L["Who chose what and rolled what, in class colours, as it happens."],
+			note = L["A panel beside the game's roll frame: who chose what and what they rolled."],
+			enabledWhen = gameFrames },
+		{ kind = "checkbox", key = "liveWindow", label = L["Open the Loot Rolls Window After Your Choice"], level = 2,
 			tooltip = L["Once you have chosen on a roll, a window shows it with the group's other rolls as they go, and keeps every item rolled on until you close it; not where the game opens its own loot history window."],
-			note = L["It opens once you have chosen; closing it clears its list."] },
-		{ kind = "slider", key = "windowOpacity", label = L["Background Opacity"], level = 2, min = 0, max = 100, step = 10, format = L["%d %%"],
-			tooltip = L["How much the window's background hides what is behind it; at 0 %, only its rows show."],
-			enabledWhen = function()
-				return ns.Storage:Get("Rolls", "liveWindow") == true
-			end },
-		{ kind = "checkbox", key = "windowBorder", label = L["Show the Border"], level = 2,
-			tooltip = L["The window's frame with its title bar; without it, the background reaches to the window's edges."],
-			enabledWhen = function()
-				return ns.Storage:Get("Rolls", "liveWindow") == true
-			end },
-		{ kind = "checkbox", key = "hideGameFrames", label = L["Hide the Game's Roll Frames"], level = 2,
-			tooltip = L["The game's loot roll frames no longer show: each roll comes into the Loot Rolls window as it starts, at the top, with the buttons and a timer. Turning this off needs a reload."],
-			note = L["You then roll in the Loot Rolls window."],
-			enabledWhen = function()
-				return ns.Storage:Get("Rolls", "liveWindow") == true
-			end },
+			note = L["It opens once you have chosen; closing it clears its list."],
+			enabledWhen = gameFrames },
+		-- The looks the panel and the window draw with, each with Edit.
+		{ kind = "custom", build = function(page, indent)
+			page.panelLook = ns.Rolls.LookWindow.AddRow(page, indent, "panelLook", L["Roll Panel Look"],
+				L["The look of the panel beside the game's roll frame, and of the game's frame while it is moved: its box, its side, its texts."],
+				gameFrames)
+		end },
+		{ kind = "custom", build = function(page, indent)
+			page.windowLook = ns.Rolls.LookWindow.AddRow(page, indent, "windowLook", L["Loot Rolls Window Look"],
+				L["The look of the Loot Rolls window: its background and border, its scale, its rows, its timer and its texts."],
+				function()
+					return not gameFrames() or ns.Storage:Get("Rolls", "liveWindow") == true
+				end)
+		end },
 		{ kind = "suggestion",
 			text = function()
 				return L["Advice on whether to need comes with %s, which is not installed."]:format(ns.Rolls.NeedAdvice.Suggested().NAME)
@@ -94,20 +111,38 @@ local Rolls = ns.Modules:Register({
 				local addon = ns.Rolls.NeedAdvice.Suggested()
 				ns.SettingsPanel.CopyText(addon.NAME, L["Copy the address (Ctrl+C, or Cmd+C on a Mac) and open it in your browser."], addon.ADDRESS)
 			end },
-		{ kind = "checkbox", key = "panels", label = L["Show Who Rolled What"],
-			tooltip = L["Who chose what and rolled what, in class colours, as it happens. While the game's roll frames are hidden, the Loot Rolls window shows it instead."],
-			note = L["A panel beside the game's roll frame: who chose what and what they rolled."],
-			enabledWhen = function()
-				return not ns.Rolls.Module.FramesHidden()
-			end },
-		{ kind = "module", name = "RollFrames",
-			enabledWhen = function()
-				return not ns.Rolls.Module.FramesHidden()
-			end },
 		{ kind = "custom", build = function(page, indent)
-			local check = page:AddCheckbox("Rolls", "ninja", L["Detect Ninja Looters"],
+			local check = page:AddCheckbox("Rolls", "history", L["Keep the Roll History"],
+				L["Every roll in your group goes into the roll history: who chose what, who won and with which button."], indent, nil, nil, nil,
+				L["Every roll in your group goes into the roll history."])
+			local row = check:GetParent()
+			local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+			button:SetSize(120, 22)
+			-- At the right end of the row, beside the checkbox's line.
+			button:SetPoint("RIGHT", row, "TOPRIGHT", -5, -ns.SettingsPanel.CHECKBOX_HEIGHT / 2)
+			button:SetFrameLevel(check:GetFrameLevel() + 2)
+			button:SetText(L["Roll History"])
+			button:SetScript("OnClick", function()
+				ns.Rolls.HistoryWindow.Open()
+			end)
+			button:SetScript("OnEnter", function(owner)
+				GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+				GameTooltip_SetTitle(GameTooltip, L["Roll History"])
+				GameTooltip_AddNormalLine(GameTooltip, L["Opens the rolls kept in your groups: who chose what, who won and with which button."])
+				GameTooltip:Show()
+			end)
+			button:SetScript("OnLeave", function()
+				GameTooltip:Hide()
+			end)
+			page:OnRefresh(function()
+				button:SetEnabled(ns.Storage:Get("Rolls", "history") == true)
+			end)
+			page.rollHistory = button
+		end },
+		{ kind = "custom", build = function(page, indent)
+			local check = page:AddCheckbox("Rolls", "ninja", L["Detect Ninja Looters (Beta)"],
 				L["Marks needs that look like ninja looting beside the game's roll frames and in the Loot Rolls window, with the reasons in their tooltips."],
-				indent, "Rolls")
+				indent)
 			local row = check:GetParent()
 			local button = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
 			button:SetSize(120, 22)
@@ -119,16 +154,23 @@ local Rolls = ns.Modules:Register({
 			button:SetScript("OnClick", function()
 				ns.Rolls.NinjaRules.Open()
 			end)
-			-- Greyed while the detection is off, the checkbox's own row with it.
+			-- Greyed while the detection is off.
 			page:OnRefresh(function()
-				button:SetEnabled(ns.Storage:Get("Rolls", "enabled") == true and ns.Storage:Get("Rolls", "ninja") == true)
+				button:SetEnabled(ns.Storage:Get("Rolls", "ninja") == true)
 			end)
 			page.ninjaRules = button
+			-- Without the history it judges less: a grey line under it says so.
+			page.historyWarning = page:AddNote(
+				L["Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time."],
+				{ indent = indent, visible = function()
+					return ns.Storage:Get("Rolls", "history") ~= true
+				end })
 		end },
 	},
 	-- What profile texts may hold for the choices of the Ninja Rules window.
 	settings = function()
 		return {
+			{ kind = "choice", key = "rollIn", choices = { { "game" }, { "window" } } },
 			{ kind = "choice", key = "strictness", choices = { { "lenient" }, { "normal" }, { "strict" } } },
 			{ kind = "choice", key = "minQuality", choices = { { 2 }, { 3 }, { 4 } } },
 			{ kind = "choice", key = "historyMinQuality", choices = { { 2 }, { 3 }, { 4 } } },
@@ -138,6 +180,42 @@ local Rolls = ns.Modules:Register({
 
 local Model, Chat, Groups, History, Panel = ns.Rolls.Model, ns.Rolls.Chat, ns.Rolls.Groups, ns.Rolls.History, ns.Rolls.Panel
 ns.Rolls.Module = Rolls
+
+-- In profile texts (Share): the looks the Roll Panel and the Loot Rolls
+-- window use, under the loot rolls' settings, and the player's roll looks.
+ns.Rolls.Looks.store:SharePart("panelLook", L["Use look “%s” for the Roll Panel"])
+ns.Rolls.Looks.store:SharePart("windowLook", L["Use look “%s” for the Loot Rolls window"])
+
+-- Texts of 0.5 to 0.7 (format 2) held the loot rolls' switch and the Loot
+-- Rolls window's opacity and border in their settings: they read as 1.0
+-- keeps them, as saved data did (Migrations.RollsFrom, RollLookFrom), the
+-- window's look a roll look Default of the text.
+ns.Share.RegisterUpgrade(2, function(data)
+	local sections = type(data.sections) == "table" and data.sections or {}
+	local values = type(sections["module:Rolls"]) == "table" and sections["module:Rolls"] or nil
+	if not values then
+		return
+	end
+	local frames = type(sections["module:RollFrames"]) == "table" and sections["module:RollFrames"] or nil
+	local modules = { Rolls = values, RollFrames = frames }
+	ns.Migrations.RollsFrom(modules)
+	local made = {}
+	ns.Migrations.RollLookFrom(made, ns.LookStore.DEFAULT, modules)
+	values = modules.Rolls or {}
+	if values.windowLook then
+		sections["windowLook:Rolls"] = { look = values.windowLook }
+		values.windowLook = nil
+	end
+	sections["module:Rolls"] = values
+	-- The game's roll frames only where the text had their settings.
+	if frames then
+		sections["module:RollFrames"] = modules.RollFrames or {}
+	end
+	if made.sections and made.sections.rollLooks then
+		data.collections = type(data.collections) == "table" and data.collections or {}
+		data.collections.rollLooks = made.sections.rollLooks
+	end
+end)
 
 
 -- Whether the module works now: on, or starting (the registry calls it
@@ -164,7 +242,7 @@ end
 -- goes to the journal, and the game's frame is untouched, so rolling works.
 local function draw(panel, frame, rollID)
 	local ok = xpcall(function()
-		Panel.Show(panel, frame, Rolls.View(rollID))
+		Panel.Show(panel, frame, Rolls.View(rollID), nil, ns.Rolls.Looks.Panel())
 	end, Compat.ReportError)
 	if not ok then
 		panel.frame:Hide()
@@ -177,7 +255,7 @@ local framesAway = false
 -- Whether the panels beside the game's roll frames show: their option, and
 -- the frames not kept away.
 local function panelsShown()
-	return ns.Storage:Get("Rolls", "panels") == true and not framesAway
+	return ns.Storage:Get("Rolls", "panels") == true and not framesAway and gameFrames()
 end
 
 local function show(frame)
@@ -237,20 +315,25 @@ local function refreshPanels()
 	end
 end
 
--- The game's roll frames kept away while *Hide the Game's Roll Frames* is on
--- with the Loot Rolls window: each roll comes into the window instead. Done
+-- The game's roll frames kept away while the rolls are in the Loot Rolls
+-- window (Roll In): each roll comes into the window instead. Done
 -- once a session, as the options turn on or the module starts with them on;
 -- a client that routes its roll frames otherwise keeps them, with a line
--- saying so. Only a reload brings them back, which a dialog offers when
--- either option or the loot rolls are turned off.
+-- saying so. Only a reload brings them back, which a dialog offers when Roll
+-- In goes back to the game's frames.
 function Rolls.GameFramesAway()
 	return framesAway
 end
 
--- Whether the options keep the game's roll frames away: hiding them, with
--- the Loot Rolls window on to roll in.
+-- Whether the options keep the game's roll frames away: the rolls are in the
+-- Loot Rolls window.
 function Rolls.HidesGameFrames()
-	return ns.Storage:Get("Rolls", "hideGameFrames") == true and ns.Storage:Get("Rolls", "liveWindow") == true
+	return not gameFrames()
+end
+
+-- Whether drops are kept in the roll history.
+function Rolls.KeepsHistory()
+	return ns.Storage:Get("Rolls", "history") == true
 end
 
 -- Whether the game's roll frames are hidden, or will be: kept away now, or
@@ -271,7 +354,15 @@ local function keepFramesAway()
 	end
 end
 
+-- Asked once for one change: going back to the game's frames may also stop
+-- the module at the same moment, which would ask again.
+local askedAt
 local function askReload()
+	local now = Compat.GetTime()
+	if askedAt and now - askedAt < 1 then
+		return
+	end
+	askedAt = now
 	ns.NameMenu.Confirm(L["The game's roll frames come back after a reload. Reload now?"], nil, L["Reload"], function()
 		Compat.ReloadUI()
 	end)
@@ -314,7 +405,7 @@ Model.Subscribe(function(kind, value)
 	if kind == "roll" then
 		Rolls.Redraw(value)
 	elseif kind == "drop" then
-		if Groups.Current() then
+		if Rolls.KeepsHistory() and Groups.Current() then
 			History.Record(value)
 			ns.Rolls.HistoryWindow.Changed()
 		end
@@ -368,16 +459,19 @@ function Rolls:OnEnable()
 	end)
 	self:On("SettingChanged", function(_, module, key, value)
 		if module == Rolls.name then
-			if key == "hideGameFrames" or key == "liveWindow" then
-				if value then
+			if key == "rollIn" then
+				if value == "window" then
 					keepFramesAway()
 				elseif framesAway then
 					askReload()
 				end
+				refreshPanels()
 			elseif key == "panels" then
 				refreshPanels()
-			elseif key == "windowOpacity" or key == "windowBorder" then
-				ns.Rolls.LiveWindow.ApplyLook()
+			elseif key == "history" and value then
+				Groups.Login()
+			elseif key == "windowLook" or key == "panelLook" then
+				ns.Rolls.Looks.Changed()
 			end
 			ns.Rolls.Marks.Invalidate()
 			Rolls.RedrawAll()
@@ -413,8 +507,11 @@ function Rolls:OnEnable()
 	self:OnEvent("CHAT_MSG_LOOT", function(_, text)
 		Chat.Hear(text)
 	end)
+	-- A group is kept only with the history.
 	self:OnEvent("GROUP_JOINED", function(_, category, partyGUID)
-		Groups.Joined(category, partyGUID)
+		if Rolls.KeepsHistory() then
+			Groups.Joined(category, partyGUID)
+		end
 	end)
 	self:OnEvent("GROUP_LEFT", function(_, category, partyGUID)
 		local left = History.Open()
@@ -423,7 +520,9 @@ function Rolls:OnEnable()
 			Rolls.OnGroupLeft(left)
 		end
 	end)
-	Groups.Login()
+	if Rolls.KeepsHistory() then
+		Groups.Login()
+	end
 	Model.RefreshDrops()
 	-- Rolls open before a /reload: the game shows their frames again.
 	for _, rollID in ipairs(Compat.GetActiveRolls()) do

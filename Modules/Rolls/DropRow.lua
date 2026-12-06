@@ -27,7 +27,7 @@ ns.Rolls = ns.Rolls or {}
 local DropRow = {}
 ns.Rolls.DropRow = DropRow
 
-local Panel, Marks = ns.Rolls.Panel, ns.Rolls.Marks
+local Panel, Marks, RollLooks = ns.Rolls.Panel, ns.Rolls.Marks, ns.Rolls.Looks
 
 DropRow.ITEM_WIDTH = 230
 DropRow.ICON = 32
@@ -39,6 +39,8 @@ DropRow.BELOW_WIDTH = DropRow.INDENT + Panel.WIDTH
 DropRow.BELOW_ITEM = DropRow.ICON + 8
 DropRow.BUTTON = 24
 DropRow.TIMER = 6
+-- The timer as seconds, a line of text in its place.
+DropRow.SECONDS = 12
 -- The line on whether to need, under the roll's state.
 DropRow.ADVICE = 12
 -- RollOnLoot's types, and the game's atlas names and words for each.
@@ -162,6 +164,9 @@ local function addChoosing(row)
 	row.timer.background:SetAllPoints(row.timer)
 	row.timer.background:SetColorTexture(0, 0, 0, 0.6)
 	row.timer:Hide()
+	row.seconds = row.frame:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.seconds:SetJustifyH("LEFT")
+	row.seconds:Hide()
 end
 
 -- The game's reason a choice is not allowed, from its strings.
@@ -203,10 +208,33 @@ local function placeButtons(row, view, y)
 	return y + DropRow.BUTTON + 2
 end
 
--- Shows a timer's share of the roll's time left.
+-- A text without its colours, for a look whose text has a colour of its own.
+local function plain(text)
+	return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- Shows a timer's share of the roll's time left: a bar, in the look's colour
+-- or from green to red as it runs out; or the seconds left, where the roll's
+-- length is known.
 function DropRow.SetTimer(row, share)
-	if row.timer and row.timer:IsShown() and share then
-		row.timer:SetValue(math.max(0, math.min(1, share)))
+	if not row.timer or not share then
+		return
+	end
+	share = math.max(0, math.min(1, share))
+	local look = (row.look or RollLooks.DEFAULT).window.timer
+	local r, g, b
+	if look.colorMode == "time" then
+		r, g, b = 1 - share, share, 0
+	else
+		r, g, b = ns.LookParts.RGBA(look.color)
+	end
+	if row.timer:IsShown() then
+		row.timer:SetValue(share)
+		row.timer:SetStatusBarColor(r, g, b)
+	end
+	if row.seconds:IsShown() and row.timerTotal then
+		row.seconds:SetText(("%d"):format(math.ceil(share * row.timerTotal / 1000)))
+		row.seconds:SetTextColor(r, g, b)
 	end
 end
 
@@ -286,9 +314,10 @@ function DropRow.DrawPlain(row, view)
 	row.item.name:SetText(nameOf(view and view.link))
 	row.item.status:SetText("")
 	row.item.note:SetText("")
-	row.item.advice:Hide()
+	ns.LookDraw.TextShown(row.item.advice, false)
 	if row.timer then
 		row.timer:Hide()
+		ns.LookDraw.TextShown(row.seconds, false)
 	end
 	local height = DropRow.BELOW_ITEM + 2
 	if row.buttons and view then
@@ -317,7 +346,25 @@ function DropRow.Draw(row, view, note)
 	return draw(row, view, note)
 end
 
+-- The row's texts in its look (its window's, else as 0.7 drew them), set
+-- again only when the look changed.
+local function applyLook(row, look)
+	if row.applied == look then
+		return
+	end
+	row.applied = look
+	local LookDraw = ns.LookDraw
+	LookDraw.Text(row.item.name, look.texts.item)
+	LookDraw.Text(row.item.status, look.texts.status)
+	LookDraw.Text(row.item.advice, look.texts.advice)
+	if row.seconds then
+		LookDraw.Text(row.seconds, look.texts.status)
+	end
+end
+
 draw = function(row, view, note)
+	local look = row.look or RollLooks.DEFAULT
+	applyLook(row, look)
 	row.view = view
 	local link = view and view.link
 	local icon = link and Compat.GetItemLook(link)
@@ -329,18 +376,26 @@ draw = function(row, view, note)
 		end
 	end
 	row.item.icon:SetTexture(icon or DropRow.QUESTION)
-	row.item.name:SetText(nameOf(link))
-	row.item.status:SetText(DropRow.Status(view))
+	local name, status = nameOf(link), DropRow.Status(view)
+	row.item.name:SetText(look.texts.item.colorMode == "own" and plain(name) or name)
+	row.item.status:SetText(look.texts.status.colorMode == "own" and plain(status) or status)
 	row.item.note:SetText(note or "")
-	Panel.Show(row.panel, row.item, view, "right")
+	Panel.Show(row.panel, row.item, view, "right", look)
 	local height
 	if row.layout == "below" then
 		local top = DropRow.BELOW_ITEM
-		local advice, color = ns.Rolls.NeedAdvice.Line(link)
-		row.item.advice:SetShown(advice ~= nil)
+		local advice, color = nil, nil
+		if look.lines.advice then
+			advice, color = ns.Rolls.NeedAdvice.Line(link)
+		end
+		ns.LookDraw.TextShown(row.item.advice, advice ~= nil)
 		if advice then
 			row.item.advice:SetText(advice)
-			row.item.advice:SetTextColor(unpack(ns.Rolls.NeedAdvice.COLORS[color]))
+			if look.texts.advice.colorMode == "own" then
+				row.item.advice:SetTextColor(ns.LookParts.RGBA(look.texts.advice.color))
+			else
+				row.item.advice:SetTextColor(unpack(ns.Rolls.NeedAdvice.COLORS[color]))
+			end
 			top = top + DropRow.ADVICE
 		end
 		row.item:SetSize(DropRow.BELOW_WIDTH, top)
@@ -352,12 +407,19 @@ draw = function(row, view, note)
 				button:Hide()
 			end
 		end
-		row.timer:SetShown(view ~= nil and view.timer ~= nil)
-		if view and view.timer then
-			row.timer:ClearAllPoints()
-			row.timer:SetPoint("TOPLEFT", row.frame, "TOPLEFT", DropRow.INDENT, -y)
+		-- The timer as a bar, or as the seconds left where the roll's length
+		-- is known.
+		local timed = view ~= nil and view.timer ~= nil
+		row.timerTotal = view and view.timerTotal or nil
+		local seconds = timed and look.window.timer.kind == "seconds" and row.timerTotal ~= nil
+		row.timer:SetShown(timed and not seconds)
+		ns.LookDraw.TextShown(row.seconds, seconds)
+		if timed then
+			local bar = seconds and row.seconds or row.timer
+			bar:ClearAllPoints()
+			bar:SetPoint("TOPLEFT", row.frame, "TOPLEFT", DropRow.INDENT, -y)
 			DropRow.SetTimer(row, view.timer)
-			y = y + DropRow.TIMER + 2
+			y = y + (seconds and DropRow.SECONDS or DropRow.TIMER) + 2
 		end
 		row.panel.frame:ClearAllPoints()
 		row.panel.frame:SetPoint("TOPLEFT", row.frame, "TOPLEFT", DropRow.INDENT, -y)

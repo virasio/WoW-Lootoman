@@ -15,6 +15,27 @@ local function ensureTable(parent, key)
 	return parent[key]
 end
 
+-- A look's name not taken yet in a section of looks, regardless of case as
+-- the store of looks compares names: the name itself, or "Name 2", "Name 3",
+-- …, within the longest name a look may have (48 characters).
+local function freeLookName(looks, name)
+	local Text = ns.Text
+	local taken = {}
+	for existing in pairs(looks) do
+		if type(existing) == "string" then
+			taken[Text.FoldCase(existing)] = true
+		end
+	end
+	name = Text.Truncate(name, 48)
+	local candidate, number = name, 1
+	while taken[Text.FoldCase(candidate)] do
+		number = number + 1
+		local suffix = (" %d"):format(number)
+		candidate = Text.Truncate(name, 48 - #suffix):gsub("%s+$", "") .. suffix
+	end
+	return candidate
+end
+
 -- LootomanDB
 Migrations.account = {
 	-- 1: profiles (with Default), the profile of each character, account-wide settings.
@@ -97,7 +118,284 @@ Migrations.account = {
 			end
 		end
 	end,
+	-- 5 (1.0): the loot feed's looks take the parts every look is made of
+	-- (Migrations.FeedLookToParts): the same keys for a box and a text in
+	-- every look, and the background behind the rows a part of the design.
+	function(db)
+		local sections = type(db.sections) == "table" and db.sections or {}
+		for _, look in pairs(type(sections.feedLooks) == "table" and sections.feedLooks or {}) do
+			if type(look) == "table" then
+				Migrations.FeedLookToParts(look)
+			end
+		end
+	end,
+	-- 6 (1.0): the loot rolls lose their switch, Track Loot Rolls
+	-- (Migrations.RollsFrom), and the Loot Rolls window's opacity and border
+	-- become a roll look (Migrations.RollLookFrom), named after the first
+	-- profile by name that has it (the profile Default's "Default Profile",
+	-- since Default is the store's own).
+	function(db)
+		local names = {}
+		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			names[#names + 1] = name
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local profile = db.profiles[name]
+			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
+			if modules then
+				Migrations.RollsFrom(modules)
+				Migrations.RollLookFrom(db, name == "Default" and "Default Profile" or name, modules)
+			end
+		end
+	end,
+	-- 7 (1.0): the highlights' sparkles and what shows above the object
+	-- become a highlights' look (Migrations.HighlightLookFrom), named as in 6.
+	function(db)
+		local names = {}
+		for name in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			names[#names + 1] = name
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			local profile = db.profiles[name]
+			local modules = type(profile) == "table" and type(profile.modules) == "table" and profile.modules or nil
+			if modules then
+				Migrations.HighlightLookFrom(db, name == "Default" and "Default Profile" or name, modules)
+			end
+		end
+	end,
 }
+
+-- The loot rolls' settings of 0.7 in a profile or a text, as 1.0 keeps them,
+-- in place: Track Loot Rolls is gone, so a profile that had it off has every
+-- part off (the history, the panels, the window, moving the game's frames;
+-- the detection is off by default); Hide the Game's Roll Frames, with the
+-- window on, becomes rolling in the Loot Rolls window. modules: a profile's
+-- modules table.
+function Migrations.RollsFrom(modules)
+	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
+	if not rolls then
+		return
+	end
+	if rolls.enabled == false then
+		rolls.history, rolls.panels, rolls.liveWindow = false, false, false
+		rolls.ninja, rolls.hideGameFrames = nil, nil
+		modules.RollFrames = type(modules.RollFrames) == "table" and modules.RollFrames or {}
+		modules.RollFrames.enabled = false
+	end
+	rolls.enabled = nil
+	if rolls.hideGameFrames == true and rolls.liveWindow ~= false then
+		rolls.rollIn = "window"
+	end
+	rolls.hideGameFrames = nil
+	if next(rolls) == nil then
+		modules.Rolls = nil
+	end
+end
+
+-- The Loot Rolls window's opacity (per cent) and border of a profile of 0.7
+-- (its modules table, or a text's) as a roll look the profile's window uses:
+-- the window's box with that opacity, and without the game's frame when it
+-- had no border. A profile with both at their defaults needs none; profiles
+-- with the same ones share one look, named lookName after the first of them
+-- (with a number when another look has that name: a profile may be called
+-- what the profile Default's look is). db: what holds the account's
+-- sections (saved data, or a text's own).
+function Migrations.RollLookFrom(db, lookName, modules)
+	local rolls = type(modules.Rolls) == "table" and modules.Rolls or nil
+	if not rolls then
+		return
+	end
+	local opacity, border = rolls.windowOpacity, rolls.windowBorder
+	rolls.windowOpacity, rolls.windowBorder = nil, nil
+	local box = {}
+	if type(opacity) == "number" and opacity ~= 100 and opacity >= 0 and opacity <= 100 then
+		box.opacity = opacity
+	end
+	if border == false then
+		box.border = "none"
+	end
+	if next(box) then
+		local looks = ensureTable(ensureTable(db, "sections"), "rollLooks")
+		local found
+		for name, look in pairs(looks) do
+			local kept = type(look) == "table" and type(look.window) == "table" and look.window.box
+			if type(kept) == "table" and kept.opacity == box.opacity and kept.border == box.border and next(look, next(look)) == nil
+				and next(look.window, next(look.window)) == nil then
+				found = name
+			end
+		end
+		if not found then
+			found = freeLookName(looks, lookName)
+			looks[found] = { window = { box = box } }
+		end
+		rolls.windowLook = found
+	end
+	if next(rolls) == nil then
+		modules.Rolls = nil
+	end
+end
+
+-- Whether two values hold the same, tables key by key.
+local function same(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return a == b
+	end
+	for key, value in pairs(a) do
+		if not same(value, b[key]) then
+			return false
+		end
+	end
+	for key in pairs(b) do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- The highlights' settings of 0.7, the part and the key of a highlights'
+-- look each became, its range for a number, and their defaults then, which
+-- are a look's.
+local HIGHLIGHT_KEYS = {
+	intensity = { "sparkles", "intensity", 10, 100 },
+	starColor = { "sparkles", "color" },
+	label = { "label", "show" },
+	labelOpacity = { "label", "opacity", 10, 100 },
+	textSize = { "text", "size", 8, 24 },
+	textColor = { "text", "color" },
+}
+local HIGHLIGHT_DEFAULTS = {
+	sparkles = { intensity = 100, color = "ffd100" },
+	label = { show = "name", opacity = 100 },
+	text = { size = 12, color = "ffffff", style = "outline", plate = false },
+}
+
+-- The highlights' settings of a profile of 0.7 as a highlights' look the
+-- profile uses (its setting "look"): the sparkles' intensity and colour,
+-- what shows above the object and its opacity, the name's size, colour and
+-- style, the style "backdrop" as a shadow with a plate close around the
+-- text. A number out of its range is brought into it; another value a look
+-- cannot hold the look leaves for its default. A profile with every value
+-- at its default needs none; profiles with the same values share one look,
+-- named lookName after the first of them, with a number when it is taken.
+-- db and modules as for Migrations.RollLookFrom.
+function Migrations.HighlightLookFrom(db, lookName, modules)
+	local highlights = type(modules.Highlights) == "table" and modules.Highlights or nil
+	if not highlights then
+		return
+	end
+	local look = {}
+	local function put(path, key, value)
+		if value == nil or value == HIGHLIGHT_DEFAULTS[path][key] then
+			return
+		end
+		look[path] = look[path] or {}
+		look[path][key] = value
+	end
+	for old, place in pairs(HIGHLIGHT_KEYS) do
+		local value = highlights[old]
+		highlights[old] = nil
+		if place[3] and type(value) == "number" then
+			value = math.max(place[3], math.min(place[4], math.floor(value + 0.5)))
+		end
+		put(place[1], place[2], value)
+	end
+	local style = highlights.textStyle
+	highlights.textStyle = nil
+	if style == "backdrop" then
+		put("text", "style", "shadow")
+		put("text", "plate", true)
+	else
+		put("text", "style", style)
+	end
+	if next(look) then
+		local looks = ensureTable(ensureTable(db, "sections"), "highlightLooks")
+		local found
+		for name, kept in pairs(looks) do
+			if same(kept, look) then
+				found = name
+			end
+		end
+		if not found then
+			found = freeLookName(looks, lookName)
+			looks[found] = look
+		end
+		highlights.look = found
+	end
+	if next(highlights) == nil then
+		modules.Highlights = nil
+	end
+end
+
+-- A text's keys of 0.5.9 to 0.7 and the look part's.
+local TEXT_KEYS = { fontSize = "size", background = "plate", color = "plateColor", opacity = "plateOpacity" }
+local TEXT_PARTS = { name = true, amount = true, owned = true }
+-- The background's settings of a look of 0.5.9 to 0.7, its values, and the
+-- box's defaults then.
+local OLD_BACKGROUND = { background = false, backgroundColor = "000000", backgroundOpacity = 50, backgroundFade = true }
+
+-- A feed look of the design's schema 1 ({ schema, base, changes, values }),
+-- in place, as the design's schema 2 keeps it: each text's size, its
+-- background as a plate; the row's background and border as a box's fill
+-- and border; the look's background (its values) as the design's part
+-- "background", a box fading out past the rows unless it did not. Only what
+-- differs from schema 2's defaults is kept, as a design keeps only its
+-- changes. A look of another schema is left alone.
+function Migrations.FeedLookToParts(look)
+	if look.schema ~= nil and look.schema ~= 1 then
+		return look
+	end
+	local changes = type(look.changes) == "table" and look.changes or {}
+	for part in pairs(TEXT_PARTS) do
+		local own = type(changes[part]) == "table" and changes[part] or nil
+		if own then
+			local moved = {}
+			for key, value in pairs(own) do
+				moved[TEXT_KEYS[key] or key] = value
+			end
+			changes[part] = moved
+		end
+	end
+	local row = type(changes.row) == "table" and changes.row or nil
+	if row then
+		if row.background ~= nil then
+			row.fill = row.background == true and "color" or nil
+			row.background = nil
+		end
+		if row.border ~= nil then
+			row.border = row.border == true and "line" or nil
+		end
+		changes.row = next(row) and row or nil
+	end
+	local values = type(look.values) == "table" and look.values or nil
+	if values then
+		local background = {}
+		if values.background == true then
+			background.fill = "color"
+		end
+		if type(values.backgroundColor) == "string" and values.backgroundColor ~= OLD_BACKGROUND.backgroundColor then
+			background.color = values.backgroundColor
+		end
+		if type(values.backgroundOpacity) == "number" and values.backgroundOpacity ~= OLD_BACKGROUND.backgroundOpacity then
+			background.opacity = values.backgroundOpacity
+		end
+		if values.backgroundFade == false then
+			background.border = "none"
+		end
+		for key in pairs(OLD_BACKGROUND) do
+			values[key] = nil
+		end
+		if next(background) then
+			changes.background = background
+		end
+		look.values = next(values) and values or nil
+	end
+	look.changes = next(changes) and changes or nil
+	look.schema = 2
+	return look
+end
 
 -- Junk's settings as 0.4 saved them in a profile or a text, as they are from
 -- 0.4.5 on, keeping what 0.4 did where the defaults changed: selling at

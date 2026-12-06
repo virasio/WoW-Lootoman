@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local UI = require("tests.mocks.UI")
 
@@ -38,7 +39,8 @@ describe("the ninja rules window", function()
 
 	it("opens with /ltm ninja on the character's class, with every class of the client", function()
 		open()
-		assert.same({ true, "Ninja Rules", "LootomanNinjaRules", "WARRIOR" }, { frame.shown, frame.title, frame.name, frame.class })
+		-- A beta, as its checkbox says.
+		assert.same({ true, "Ninja Rules (Beta)", "LootomanNinjaRules", "WARRIOR" }, { frame.shown, frame.title, frame.name, frame.class })
 		assert.equals(9, #frame.classButtons)
 		assert.is_true(frame.classesTab:IsShown())
 		assert.is_false(frame.checksTab:IsShown())
@@ -129,12 +131,26 @@ describe("the ninja rules window", function()
 		page:Refresh()
 		local found
 		for _, item in ipairs(page.items) do
-			if item.text == "Detect Ninja Looters" then
+			if item.text == "Detect Ninja Looters (Beta)" then
 				found = item
 			end
 		end
 		assert.is_true(found.region:GetChecked())
 		assert.is_true(page.ninjaRules:IsEnabled())
+		-- Without the history, a grey line under it says what it judges then.
+		local warning
+		for _, item in ipairs(page.items) do
+			if item.region == page.historyWarning then
+				warning = item
+			end
+		end
+		assert.same({ true, "Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time." },
+			{ warning.hidden, page.historyWarning:GetText() })
+		ns.Storage:Set("Rolls", "history", false)
+		page:Refresh()
+		assert.is_false(warning.hidden)
+		ns.Storage:Set("Rolls", "history", true)
+		page:Refresh()
 		-- With the detection off, the button is greyed, and so are the window's checks.
 		ns.Storage:Set("Rolls", "ninja", false)
 		page:Refresh()
@@ -143,15 +159,16 @@ describe("the ninja rules window", function()
 		assert.is_false(checks[1]:IsEnabled())
 	end)
 
-	it("asks to turn on what is off instead of opening: the detection, or the loot rolls", function()
+	it("asks to turn on the detection instead of opening while it is off, also with every part of the loot rolls off", function()
 		ns.Storage:Set("Rolls", "ninja", false)
 		Test.RunSlashCommand("LOOTOMAN", "ninja")
 		assert.is_nil(Window.Frame())
 		local popup = settings.popups[#settings.popups]
-		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters", "Options" }, { popup.which, popup.data.text_arg1, popup.data.acceptText })
-		ns.Modules:SetEnabled("Rolls", false)
+		assert.same({ "GENERIC_CONFIRMATION", "Detect Ninja Looters (Beta)", "Options" },
+			{ popup.which, popup.data.text_arg1, popup.data.acceptText })
+		RollsHelper.Off(ns)
 		Test.RunSlashCommand("LOOTOMAN", "ninja")
-		assert.equals("Track Loot Rolls", settings.popups[#settings.popups].data.text_arg1)
+		assert.equals("Detect Ninja Looters (Beta)", settings.popups[#settings.popups].data.text_arg1)
 	end)
 
 	it("opens from the options page's button, closes with Escape, and opens the first time only out of combat", function()

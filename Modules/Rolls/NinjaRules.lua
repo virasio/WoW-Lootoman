@@ -352,7 +352,7 @@ local function build()
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", frame.StartMoving)
 	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-	frame:SetTitle(L["Ninja Rules"])
+	frame:SetTitle(L["Ninja Rules (Beta)"])
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButtonNoScripts")
 	close:SetPoint("TOPRIGHT", 1, 0)
 	close:SetScript("OnClick", function()
@@ -411,14 +411,12 @@ function NinjaRules.Frame()
 	return frame
 end
 
--- Opens the window while the detection is on; else asks to turn on what is
--- off: the loot rolls, or their detection.
+-- Opens the window while the detection is on (which keeps the loot rolls
+-- on); else asks to turn it on.
 function NinjaRules.OpenOrAsk()
 	local rolls = ns.Modules:Get("Rolls")
-	if not (rolls and rolls:IsActive()) then
-		ns.TurnOn.Ask(L["Track Loot Rolls"])
-	elseif not Storage:Get("Rolls", "ninja") then
-		ns.TurnOn.Ask(L["Detect Ninja Looters"])
+	if not Storage:Get("Rolls", "ninja") or not (rolls and rolls:IsActive()) then
+		ns.TurnOn.Ask(L["Detect Ninja Looters (Beta)"])
 	else
 		NinjaRules.Open()
 	end

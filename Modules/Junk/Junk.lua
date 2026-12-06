@@ -27,6 +27,9 @@ local Junk = ns.Modules:Register({
 		bagButtonSize = 37,
 		-- At Merchants (SellButton.lua): "auto", "button" or "window".
 		selling = "window",
+		-- Where auction prices come from first (Providers/Prices.lua):
+		-- "auctionator" or "tsm".
+		priceSource = "auctionator",
 		-- The suggestion rules (Rules/Suggest.lua, Sections.SWITCHES).
 		suggestQuestDone = true,
 		suggestLeftovers = true,
@@ -35,7 +38,10 @@ local Junk = ns.Modules:Register({
 		suggestOutgrown = true,
 	},
 	-- Under the switch, while QuestieDB is not working, a suggestion with its
-	-- address; the junk list, how the windows open, then the suggestions.
+	-- address, and with neither Auctionator nor TSM installed, Auctionator's,
+	-- the simpler of the two; the junk list, how the windows open, where
+	-- auction prices come from (only with both installed), then the
+	-- suggestions.
 	mainSettings = {
 		{ kind = "suggestion", text = L["Suggestions about quests are better with QuestieDB, which knows every quest an item is for."],
 			button = L["Copy the QuestieDB Address"],
@@ -46,6 +52,16 @@ local Junk = ns.Modules:Register({
 			click = function()
 				ns.SettingsPanel.CopyText("QuestieDB", L["Copy the address (Ctrl+C, or Cmd+C on a Mac) and open it in your browser."],
 					ns.Integrations.QuestieDB.ADDRESS)
+			end },
+		{ kind = "suggestion", text = L["Auction prices come with Auctionator, which is not installed."],
+			button = L["Copy the Auctionator Address"],
+			tooltip = L["The game cannot open a browser: copy the address and open it in yours."],
+			visible = function()
+				return not ns.Integrations.Auctionator.Installed() and not ns.Integrations.TSM.Installed()
+			end,
+			click = function()
+				ns.SettingsPanel.CopyText("Auctionator", L["Copy the address (Ctrl+C, or Cmd+C on a Mac) and open it in your browser."],
+					ns.Integrations.Auctionator.ADDRESS)
 			end },
 		{ kind = "button", label = L["Edit the Junk List"],
 			tooltip = L["Every item you marked as junk or as not junk, to remove marks."],
@@ -67,6 +83,13 @@ local Junk = ns.Modules:Register({
 		{ kind = "choice", key = "selling", label = L["At Merchants"],
 			choices = { { "auto", L["Sell automatically"] }, { "button", L["Sell with the sell button"] },
 				{ "window", L["The sell button opens the junk window"] } } },
+		-- The addons' names, as they are called everywhere.
+		{ kind = "choice", key = "priceSource", label = L["Auction Prices"],
+			tooltip = L["Which addon's auction prices come first. Where it has no price for an item, the other's is used, then the merchant's."],
+			choices = { { "auctionator", "Auctionator" }, { "tsm", "TSM" } },
+			visible = function()
+				return ns.Integrations.Auctionator.Installed() and ns.Integrations.TSM.Installed()
+			end },
 		-- The rules of Rules/Suggest.lua, by their switches (Sections.SWITCHES).
 		{ kind = "heading", label = L["Suggestions"], gap = 16 },
 		{ kind = "checkboxes", level = 2, columns = 2, items = {

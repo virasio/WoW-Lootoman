@@ -42,7 +42,7 @@ describe("saved data of version 0.1", function()
 		assert.equals("Raid rows", Looks.Current())
 		local design = Design.Current(Looks.Get("Raid rows"))
 		-- Its size of 13 is folded into the design: the name's 14 is 15 drawn at 12.
-		assert.same({ 80, 15, true, "all" }, { design.parts.icon.size, design.parts.name.fontSize, design.parts.owned.shown, design.parts.owned.count })
+		assert.same({ 80, 15, true, "all" }, { design.parts.icon.size, design.parts.name.size, design.parts.owned.shown, design.parts.owned.count })
 		-- The other profile's settings went into Default, as 0.4 showed them.
 		ns.Profiles.Switch("Default")
 		assert.same({ 5, true }, { ns.Modules:Get("LootFeed"):Get("maxRows"), ns.Modules:Get("LootFeed"):Get("xp") })
@@ -132,7 +132,8 @@ describe("saved data of version 0.3.5", function()
 		for _, collection in ipairs(ns.Share.Collections()) do
 			names[#names + 1] = collection.name
 		end
-		assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "look:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls", "looks" }, names)
+		assert.same({ "module:AutoLoot", "module:Junk", "marks", "module:LootFeed", "positions:LootFeed", "look:LootFeed", "module:RollFrames", "positions:RollFrames", "module:Rolls",
+			"panelLook:Rolls", "windowLook:Rolls", "looks", "rollLooks" }, names)
 	end)
 
 	it("reads a 0.3.5 profile text with bars: the feed's parts come in as a look, the bars' are left out and counted", function()

@@ -38,6 +38,7 @@ describe("profile texts", function()
 			"module:AutoLoot=Fast autoloot options", "module:Junk=Junk options", "module:Junk > marks=Junk List", "module:LootFeed=Loot feed options",
 			"module:LootFeed > positions:LootFeed=Position", "module:LootFeed > look:LootFeed=Use look “Raid”", "module:RollFrames=Loot roll frames options",
 			"module:RollFrames > positions:RollFrames=Position", "module:Rolls=Loot rolls options",
+			"module:Rolls > panelLook:Rolls=Use look “Raid” for the Roll Panel", "module:Rolls > windowLook:Rolls=Use look “Raid” for the Loot Rolls window",
 		}, list)
 		assert.same({ "looks", "Loot feed looks" }, { Share.Collections()[1].name, Share.Collections()[1].label })
 		assert.same({ "looks", "Raid" }, { Share.Needs("look:LootFeed", { look = "Raid" }) })
@@ -53,7 +54,7 @@ describe("profile texts", function()
 			parts = { "module:AutoLoot", "module:LootFeed", "positions:LootFeed", "look:LootFeed" },
 			collections = { looks = { "Raid" } },
 		}))
-		assert.matches("^LTM2:", exported)
+		assert.matches("^LTM3:", exported)
 		local read = assert(Share.Read(exported))
 		assert.same({ "module:AutoLoot", "module:LootFeed", "positions:LootFeed", "look:LootFeed" }, read.names)
 		-- The look it uses goes with its own part, not with the settings.
@@ -61,7 +62,7 @@ describe("profile texts", function()
 		assert.same({}, read.sections["module:LootFeed"])
 		assert.same({ Modern = { point = "TOP", x = 10, y = -20 } }, read.sections["positions:LootFeed"])
 		assert.same({ look = "Raid" }, read.sections["look:LootFeed"])
-		assert.same({ names = { "Raid" }, items = { Raid = { schema = 1, base = "large", values = { maxRows = 12 } } }, taken = { Raid = "Raid" } },
+		assert.same({ names = { "Raid" }, items = { Raid = { schema = 2, base = "large", values = { maxRows = 12 } } }, taken = { Raid = "Raid" } },
 			read.collections.looks)
 		assert.same({ 0, {} }, { read.skipped, read.newer })
 	end)
@@ -83,8 +84,8 @@ describe("profile texts", function()
 		end
 		assert.same({ "empty", "empty" }, { why("  "), why(nil) })
 		assert.equals("prefix", why("Hello there"))
-		assert.equals("newer", why("LTM3:whatever"))
-		assert.equals("newer", why(text({ format = 3, sections = {} })))
+		assert.equals("newer", why("LTM4:whatever"))
+		assert.equals("newer", why(text({ format = 4, sections = {} })))
 		assert.equals("broken", why("LTM1:garbage"))
 		assert.equals("broken", why("LTM1:" .. ns.Compat.Encode("a string")))
 		assert.equals("broken", why("LTM1:" .. ("A"):rep(Share.MAX_LENGTH)))
@@ -252,7 +253,7 @@ describe("profile texts", function()
 			Share.RegisterUpgrade(1, function() error("cannot") end)
 			assert.same({ nil, "broken" }, { Share.Read(text({ format = 1, sections = {} })) })
 			-- A text of the current format needs no upgrade.
-			assert.same({ nil, "nothing" }, { Share.Read(text({ format = 2, sections = {} })) })
+			assert.same({ nil, "nothing" }, { Share.Read(text({ format = 3, sections = {} })) })
 		end)
 	end)
 
@@ -378,5 +379,89 @@ describe("profile texts", function()
 			local _, renamed = Share.Import(read, { collections = { looks = { Default = "both" } } })
 			assert.same({ "Default 2", "icons", "rows" }, { renamed.looks.Default, Looks.View("Default 2"), Looks.View("Default") })
 		end)
+	end)
+end)
+
+describe("profile texts with the looks of the loot rolls and the highlights", function()
+	local ns, Share, RollLooks, HighlightLooks
+
+	local function text(data)
+		return ("LTM%d:"):format(data.format) .. ns.Compat.Encode(data)
+	end
+
+	before_each(function()
+		ns = Loader.Start(Loader.LoadAddon({ gameType = "camelot" }))
+		Share, RollLooks, HighlightLooks = ns.Share, ns.Rolls.Looks, ns.Highlights.Looks
+	end)
+
+	-- A text of 0.7: rolling in the Loot Rolls window, its background at 40 %
+	-- without its border; quieter green stars over the highlights, the name
+	-- larger with a backdrop; a feed look of 0.7 with a larger name.
+	local function old()
+		return text({
+			format = 2,
+			sections = {
+				["module:Rolls"] = { hideGameFrames = true, windowOpacity = 40, windowBorder = false, ninja = true },
+				["module:Highlights"] = { herbs = false, intensity = 60, starColor = "00ff00", textSize = 14, textStyle = "backdrop" },
+			},
+			collections = { looks = { Glass = { schema = 1, base = "large", changes = { name = { fontSize = 14 } } } } },
+		})
+	end
+
+	it("of 0.7 read the looks their settings held into looks of the text, as the saved data's", function()
+		local read = assert(Share.Read(old()))
+		assert.same({ "module:Highlights", "look:Highlights", "module:Rolls", "windowLook:Rolls" }, read.names)
+		assert.same({ { rollIn = "window", ninja = true }, { look = "Default" } }, { read.sections["module:Rolls"], read.sections["windowLook:Rolls"] })
+		assert.same({ window = { box = { opacity = 40, border = "none" } } }, read.collections.rollLooks.items.Default)
+		assert.same({ { herbs = false }, { look = "Default" } }, { read.sections["module:Highlights"], read.sections["look:Highlights"] })
+		assert.same({ sparkles = { intensity = 60, color = "00ff00" }, text = { size = 14, style = "shadow", plate = true } },
+			read.collections.highlightLooks.items.Default)
+		-- The feed's look in parts, as the saved data's.
+		local glass = read.collections.looks.items.Glass
+		assert.same({ 2, 14 }, { glass.schema, glass.changes.name.size })
+		assert.equals(0, read.skipped)
+	end)
+
+	it("of 0.7 bring their looks in as both or in place of the player's, the profile using the one it gets", function()
+		local read = assert(Share.Read(old()))
+		Share.Import(read, { parts = { "module:Rolls", "windowLook:Rolls", "module:Highlights", "look:Highlights" },
+			collections = { rollLooks = { Default = "both" }, highlightLooks = { Default = "replace" } } })
+		assert.same({ "Default 2", 40 }, { RollLooks.store:Current("windowLook"), RollLooks.Value("Default 2", "window.box", "opacity") })
+		-- The player's Default roll look stays as it was; their Default highlights' look is the text's now.
+		assert.equals(100, RollLooks.Value("Default", "window.box", "opacity"))
+		assert.same({ "Default", 60 }, { HighlightLooks.store:Current("look"), HighlightLooks.Value("Default", "sparkles", "intensity") })
+	end)
+
+	it("hold the looks a profile uses and read back the same", function()
+		RollLooks.store:Create("Raid")
+		RollLooks.Set("Raid", "panel", "side", "left")
+		RollLooks.store:Use("Raid", "panelLook")
+		HighlightLooks.store:Create("Quiet")
+		HighlightLooks.Set("Quiet", "label", "show", "icon")
+		HighlightLooks.store:Use("Quiet", "look")
+		local exported = assert(Share.Export({
+			parts = { "module:Rolls", "panelLook:Rolls", "windowLook:Rolls", "module:Highlights", "look:Highlights" },
+			collections = { rollLooks = { "Default", "Raid" }, highlightLooks = { "Quiet" } },
+		}))
+		local read = assert(Share.Read(exported))
+		assert.same({ { look = "Raid" }, { look = "Default" }, { look = "Quiet" } },
+			{ read.sections["panelLook:Rolls"], read.sections["windowLook:Rolls"], read.sections["look:Highlights"] })
+		-- The looks they use go with their own parts, not with the settings.
+		assert.same({ {}, {} }, { read.sections["module:Rolls"], read.sections["module:Highlights"] })
+		assert.same({ { panel = { side = "left" } }, { label = { show = "icon" } } },
+			{ read.collections.rollLooks.items.Raid, read.collections.highlightLooks.items.Quiet })
+		assert.equals(0, read.skipped)
+	end)
+
+	it("leave out what a look cannot hold, and count a part or a look that is not one", function()
+		local read = assert(Share.Read(text({
+			format = 3,
+			sections = { ["module:Rolls"] = {}, ["panelLook:Rolls"] = { look = 7 }, ["look:Highlights"] = { look = "Quiet" } },
+			collections = { rollLooks = { Raid = { panel = { side = "middle", offset = 10 }, other = {} } }, highlightLooks = { Quiet = "flat" } },
+		})))
+		assert.same({ "look:Highlights", "module:Rolls" }, read.names)
+		assert.same({ panel = { offset = 10 } }, read.collections.rollLooks.items.Raid)
+		assert.same({}, read.collections.highlightLooks.names)
+		assert.equals(2, read.skipped)
 	end)
 end)

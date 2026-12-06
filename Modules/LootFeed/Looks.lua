@@ -1,5 +1,5 @@
 local _, ns = ...
-local Bus, Compat, L, Storage, Text = ns.Bus, ns.Compat, ns.L, ns.Storage, ns.Text
+local Compat, L, Storage, Text = ns.Compat, ns.L, ns.Storage, ns.Text
 
 -- Feed looks: named sets of every loot feed setting with the row design,
 -- shared by every profile; each profile uses one (the loot feed's setting
@@ -14,23 +14,24 @@ local Bus, Compat, L, Storage, Text = ns.Bus, ns.Compat, ns.L, ns.Storage, ns.Te
 -- the view). A look has one view, rows or icons, which its design's base
 -- decides.
 --
--- There is always a look Default, shown in the client language: it cannot be
--- renamed or deleted, and a profile whose look is gone uses it. A new look
--- starts with the Large design and every setting at its default; SetView
--- turns it into the other view, starting its design afresh.
+-- The looks are kept by the store of named looks (Core/LookStore.lua), kind
+-- "feed": its Default, its names' rules, its profile texts. A new look starts
+-- with the Large design and every setting at its default; SetView turns it
+-- into the other view, starting its design afresh.
 --
 -- Functions that can fail return nil and an error code, as Profiles do:
 -- "empty", "too_long", "exists", "missing", "default", "view" or "value".
--- FeedLookChanged(name, key) is sent when a look's setting (key) or its design
--- (key nil) changes here, or it is deleted; FeedLookRenamed(old, new) when it
--- is renamed.
+-- LookChanged("feed", name, key) is sent when a look's setting (key) or its
+-- design (key nil) changes here, or it is deleted; LookRenamed("feed", old,
+-- new) when it is renamed.
 ns.Feed = ns.Feed or {}
 local Looks = {
-	DEFAULT = "Default",
-	MAX_NAME_LENGTH = 48,
+	DEFAULT = ns.LookStore.DEFAULT,
+	MAX_NAME_LENGTH = ns.LookStore.MAX_NAME_LENGTH,
 }
 ns.Feed.Looks = Looks
 local Design = ns.Feed.Design
+local store
 
 -- Every setting of a look and its default; the fill direction's default is
 -- the view's (DIRECTION).
@@ -58,12 +59,6 @@ Looks.DEFAULTS = {
 	fade = 1,
 	-- Seconds between rows coming in, when much is looted at once.
 	stagger = 0.15,
-	-- The background behind the rows: off; its colour, opacity and whether it
-	-- fades out past the rows.
-	background = false,
-	backgroundColor = "000000",
-	backgroundOpacity = 50,
-	backgroundFade = true,
 	glow = true,
 	-- The low-space warning's thresholds: all bags, general bags, the reagent
 	-- bag (off: reagents go into the general bags when their bag is full), and
@@ -101,17 +96,6 @@ Looks.KEEP = {
 	set = { "keepSets", L["Appearance Sets"] },
 	heirloom = { "keepHeirlooms", L["Heirlooms"] },
 }
-
-local function deepCopy(value)
-	if type(value) ~= "table" then
-		return value
-	end
-	local copy = {}
-	for key, item in pairs(value) do
-		copy[key] = deepCopy(item)
-	end
-	return copy
-end
 
 -- Item quality names come from the client, from Poor to Legendary.
 local function qualityChoices()
@@ -185,13 +169,6 @@ function Looks.Settings(view)
 				or L["How many rows are shown at once. When there are more, the oldest ones fade out at once."],
 			min = 3, max = 20, step = 1, format = "%d" },
 		{ kind = "checkbox", key = "glow", label = L["Glow for Rare Items"], tooltip = L["Rare and better items glow in their quality colour."] },
-		{ kind = "checkbox", key = "background", label = L["Background"],
-			tooltip = L["One background behind all the rows, in a colour of your choosing."] },
-		{ kind = "color", key = "backgroundColor", label = L["Color"], parent = "background" },
-		{ kind = "slider", key = "backgroundOpacity", label = L["Opacity"], min = 0, max = 100, step = 5, format = L["%d %%"],
-			parent = "background" },
-		{ kind = "checkbox", key = "backgroundFade", label = L["Fade at the Edges"], parent = "background",
-			tooltip = L["The background reaches past the rows on every side by half a row and fades out there; without this, it ends sharply 4 pixels past them."] },
 	}
 	local timings = {
 		{ kind = "slider", key = "stagger", label = L["Delay Between Rows"],
@@ -262,57 +239,33 @@ local function allows(view, key, value)
 	return true
 end
 
-local function all()
-	local looks = Storage:GetGlobalSection("feedLooks")
-	if type(looks[Looks.DEFAULT]) ~= "table" then
-		looks[Looks.DEFAULT] = { schema = Design.SCHEMA, base = "large" }
-	end
-	return looks
-end
-
 -- Default first, then the others in alphabetical order.
 function Looks.List()
-	local names = {}
-	for name, look in pairs(all()) do
-		if name ~= Looks.DEFAULT and type(look) == "table" then
-			names[#names + 1] = name
-		end
-	end
-	table.sort(names, function(a, b)
-		return Text.FoldCase(a) < Text.FoldCase(b)
-	end)
-	table.insert(names, 1, Looks.DEFAULT)
-	return names
+	return store:List()
 end
 
 -- A look's table, which the look window changes through Set and SetDesign; nil if none.
 function Looks.Get(name)
-	local look = type(name) == "string" and all()[name]
-	return type(look) == "table" and look or nil
+	return store:Get(name)
 end
 
 -- A look's table, or Default's when it has none.
 local function lookOf(name)
-	return Looks.Get(name) or all()[Looks.DEFAULT]
+	return store:Of(name)
 end
 
 function Looks.DisplayName(name)
-	return name == Looks.DEFAULT and L["Default"] or name
+	return store:DisplayName(name)
 end
 
 -- The look the current profile uses.
 function Looks.Current()
-	local name = Storage:Get("LootFeed", "look")
-	return Looks.Get(name) and name or Looks.DEFAULT
+	return store:Current("look")
 end
 
 -- The current profile uses this look from now on.
 function Looks.Use(name)
-	if not Looks.Get(name) then
-		return nil, "missing"
-	end
-	Storage:Set("LootFeed", "look", name)
-	return true
+	return store:Use(name, "look")
 end
 
 -- A look's view: "rows" or "icons".
@@ -364,7 +317,7 @@ function Looks.Set(name, key, value)
 		look.values[key] = value
 	end
 	if value ~= old then
-		Bus:Send("FeedLookChanged", name, key)
+		store:Changed(name, key)
 	end
 	return true
 end
@@ -377,7 +330,7 @@ function Looks.SetDesign(name, part, key, value)
 		return nil, "missing"
 	end
 	local stored = Design.Set(look, part, key, value)
-	Bus:Send("FeedLookChanged", name, nil)
+	store:Changed(name, nil)
 	return stored
 end
 
@@ -391,7 +344,7 @@ function Looks.Drag(name, part, scale)
 	local move = Design.Drag(look, part, scale)
 	return function(dx, dy)
 		move(dx, dy)
-		Bus:Send("FeedLookChanged", name, nil)
+		store:Changed(name, nil)
 	end
 end
 
@@ -404,140 +357,53 @@ function Looks.SetView(name, view)
 	elseif view ~= "rows" and view ~= "icons" then
 		return nil, "view"
 	end
-	look.schema, look.base, look.changes = Design.SCHEMA, view == "icons" and "icons" or "large", nil
+	-- The background behind the rows is the whole feed's, not the view's.
+	local background = type(look.changes) == "table" and look.changes.background or nil
+	look.schema, look.base = Design.SCHEMA, view == "icons" and "icons" or "large"
+	look.changes = background and { background = background } or nil
 	if type(look.values) == "table" then
 		look.values.direction = nil
 		if next(look.values) == nil then
 			look.values = nil
 		end
 	end
-	Bus:Send("FeedLookChanged", name, nil)
+	store:Changed(name, nil)
 	return true
 end
 
 -- The name of the player's look that a name would clash with, if any.
 function Looks.Taken(name)
-	local folded = Text.FoldCase(name)
-	if folded == Text.FoldCase(L["Default"]) then
-		return Looks.DEFAULT
-	end
-	for existing in pairs(all()) do
-		if Text.FoldCase(existing) == folded then
-			return existing
-		end
-	end
+	return store:Taken(name)
 end
 
 -- A free name like the given one: the name itself, or "Name 2", "Name 3", …,
 -- with the name shortened so the number fits in the longest name allowed.
 function Looks.FreeName(name)
-	local free, number = name, 1
-	while Looks.Taken(free) do
-		number = number + 1
-		local suffix = (" %d"):format(number)
-		local base = Text.Truncate(name, Looks.MAX_NAME_LENGTH - #suffix):gsub("%s+$", "")
-		free = base .. suffix
-	end
-	return free
-end
-
-local function validate(name, renaming)
-	return Text.CheckName(name, all(), Looks.MAX_NAME_LENGTH, renaming)
+	return store:FreeName(name)
 end
 
 -- A new look: the Large design, every setting at its default.
 function Looks.Create(name)
-	local valid, err = validate(name)
-	if not valid then
-		return nil, err
-	end
-	all()[valid] = { schema = Design.SCHEMA, base = "large" }
-	return valid
+	return store:Create(name)
 end
 
 function Looks.Copy(source, name)
-	if not Looks.Get(source) then
-		return nil, "missing"
-	end
-	local valid, err = validate(name)
-	if not valid then
-		return nil, err
-	end
-	all()[valid] = deepCopy(Looks.Get(source))
-	return valid
-end
-
--- Calls fn(values) for the loot feed's settings of every profile that has them.
-local function eachProfileFeed(fn)
-	for _, profile in pairs(Storage.db.profiles) do
-		local values = type(profile) == "table" and type(profile.modules) == "table" and profile.modules.LootFeed
-		if type(values) == "table" then
-			fn(values)
-		end
-	end
+	return store:Copy(source, name)
 end
 
 -- Renames a look in every profile that uses it.
 function Looks.Rename(old, name)
-	if old == Looks.DEFAULT then
-		return nil, "default"
-	end
-	if not Looks.Get(old) then
-		return nil, "missing"
-	end
-	local valid, err = validate(name, old)
-	if not valid then
-		return nil, err
-	end
-	if valid == old then
-		return valid
-	end
-	local current = Looks.Current()
-	local looks = all()
-	looks[valid], looks[old] = looks[old], nil
-	eachProfileFeed(function(values)
-		if values.look == old then
-			values.look = valid
-		end
-	end)
-	Bus:Send("FeedLookRenamed", old, valid)
-	if current == old then
-		Bus:Send("SettingChanged", "LootFeed", "look", valid)
-	end
-	return valid
+	return store:Rename(old, name)
 end
 
 -- Back to the start, in its view: every setting at its default, the design afresh.
 function Looks.Reset(name)
-	local look = Looks.Get(name)
-	if not look then
-		return nil, "missing"
-	end
-	look.changes, look.values = nil, nil
-	Bus:Send("FeedLookChanged", name, nil)
-	return true
+	return store:Reset(name)
 end
 
 -- Profiles that used the deleted look move to Default.
 function Looks.Delete(name)
-	if name == Looks.DEFAULT then
-		return nil, "default"
-	end
-	if not Looks.Get(name) then
-		return nil, "missing"
-	end
-	local current = Looks.Current()
-	all()[name] = nil
-	eachProfileFeed(function(values)
-		if values.look == name then
-			values.look = nil
-		end
-	end)
-	Bus:Send("FeedLookChanged", name, nil)
-	if current == name then
-		Bus:Send("SettingChanged", "LootFeed", "look", Looks.DEFAULT)
-	end
-	return true
+	return store:Delete(name)
 end
 
 -- A look from a profile text, as it may be kept: its design (Design.Clean)
@@ -551,6 +417,17 @@ function Looks.Clean(data)
 	end
 	if type(data.values) == "table" and type(data.values.size) == "number" then
 		ns.Migrations.FoldSize(look, data.values.size)
+	end
+	-- A look of 0.5.9 to 0.7 (its design's schema 1), as the saved data's
+	-- was upgraded: its background settings become the design's part.
+	if look.schema == 1 then
+		local values = {}
+		for key, value in pairs(type(data.values) == "table" and data.values or {}) do
+			values[key] = value
+		end
+		look.values = values
+		ns.Migrations.FeedLookToParts(look)
+		look.values = nil
 	end
 	local view = viewOf(look)
 	if type(data.values) == "table" then
@@ -566,6 +443,23 @@ end
 
 -- Puts a look under a name, a new one or in place of a look's (an import).
 function Looks.Put(name, look)
-	all()[name] = deepCopy(look)
-	Bus:Send("FeedLookChanged", name, nil)
+	store:Put(name, look)
 end
+
+-- The store of the feed looks, which also shares them in profile texts.
+store = ns.LookStore.Register({
+	kind = "feed",
+	section = "feedLooks",
+	module = "LootFeed",
+	settings = { "look" },
+	fresh = function()
+		return { schema = Design.SCHEMA, base = "large" }
+	end,
+	-- A reset keeps the look's view.
+	reset = function(look)
+		look.changes, look.values = nil, nil
+	end,
+	clean = Looks.Clean,
+	collection = { name = "looks", label = L["Loot feed looks"] },
+})
+Looks.store = store

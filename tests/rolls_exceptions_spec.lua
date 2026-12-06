@@ -116,6 +116,16 @@ describe("exceptions", function()
 		assert.is_nil(ns.Rolls.SuspiciousNeeds.Frame())
 	end)
 
+	it("offers no exception and no window on leaving without the roll history, where exceptions are kept", function()
+		ns.Storage:Set("Rolls", "history", false)
+		local panel = roll({ player("Brina", "MAGE", 0) })
+		assert.equals(ns.Rolls.Marks.NINJA, lineOf(panel, "Brina").player.mark)
+		assert.is_nil(rightClick(lineOf(panel, "Brina")))
+		Test.state.group = false
+		Test.FireEvent("GROUP_LEFT", 1, "Party-1")
+		assert.is_nil(ns.Rolls.SuspiciousNeeds.Frame())
+	end)
+
 	it("waits for the end of a fight to open", function()
 		roll({ player("Brina", "MAGE", 0) })
 		Test.SetCombat(true)

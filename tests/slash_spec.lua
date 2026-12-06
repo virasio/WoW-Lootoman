@@ -310,7 +310,7 @@ describe("slash commands", function()
 			assert.matches("Client 12%.1%.5 %(70575%), interface 120105\n", report())
 			assert.matches("Addon @project%-version@", report())
 			assert.matches("Character Tester%-Realm, profile Default", report())
-			assert.matches("Saved data: schema 4\n", report())
+			assert.matches(("Saved data: schema %d\n"):format(#ns.Migrations.account), report())
 			assert.matches("Game Standard, family Mainline, project 1; data set: Mainline; locale: enUS", report())
 		end)
 

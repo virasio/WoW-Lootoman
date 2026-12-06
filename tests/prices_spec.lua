@@ -39,6 +39,8 @@ describe("prices", function()
 
 	before_each(function()
 		rawset(_G, "Auctionator", nil)
+		rawset(_G, "TSM_API", nil)
+		calls = {}
 		ns = Loader.Start(Loader.LoadAddon())
 		Prices, Test = ns.Prices, ns.Compat.Test
 		Test.SetItems({
@@ -101,6 +103,103 @@ describe("prices", function()
 			assert.is_nil(Prices.Auction(CLOTH))
 			assert.same({}, calls)
 			assert.same({}, Test.state.errors)
+		end)
+	end)
+
+	-- TSM's API as TradeSkillMaster v4.15.9 has it: an item string for a link,
+	-- a source's value for an item string, and the same checks of their
+	-- arguments.
+	local function installTSM(prices)
+		calls = calls or {}
+		rawset(_G, "TSM_API", {
+			ToItemString = function(item)
+				if type(item) ~= "string" then
+					error("Invalid 'item' argument type (expected string)")
+				end
+				return "i:" .. item:match("item:(%d+)")
+			end,
+			GetCustomPriceValue = function(price, itemString)
+				if type(price) ~= "string" or type(itemString) ~= "string" then
+					error("Invalid argument type")
+				end
+				calls[#calls + 1] = { price, itemString }
+				return (prices[itemString] or {})[price]
+			end,
+		})
+		Test.state.addons.TradeSkillMaster = true
+	end
+
+	local function line(name)
+		for _, found in ipairs((ns.SelfTest.Run())) do
+			if found:match("^" .. name .. ": ") then
+				return found
+			end
+		end
+	end
+
+	describe("with TSM", function()
+		after_each(function()
+			rawset(_G, "TSM_API", nil)
+		end)
+
+		it("not installed come from merchants", function()
+			assert.same({ nil, 260, false }, { Prices.Auction(CLOTH), Prices.Worth(CLOTH), ns.Integrations.TSM.Installed() })
+			assert.equals("TSM: not installed", line("TSM"))
+		end)
+
+		it("loaded without its API come from merchants", function()
+			Test.state.addons.TradeSkillMaster = true
+			rawset(_G, "TSM_API", { ToItemString = function() return "i:1" end })
+			assert.same({ nil, 260, false }, { Prices.Auction(CLOTH), Prices.Worth(CLOTH), ns.Integrations.TSM.Installed() })
+			assert.matches("without TSM_API", line("TSM"))
+		end)
+
+		it("working are its market value, else its minimum buyout, after the auction's cut", function()
+			installTSM({ ["i:2589"] = { DBMarket = 100, DBMinBuyout = 80 }, ["i:1000"] = { DBMinBuyout = 4000 } })
+			assert.same({ 2000, "TSM" }, { Prices.Auction(CLOTH) })
+			assert.same({ 1900, 5000, 4000 }, { Prices.Worth(CLOTH), Prices.Worth(SWORD), (Prices.Auction(SWORD)) })
+			assert.same({ "DBMarket", "i:2589" }, calls[1])
+			assert.same({ true, "TSM: working" }, { ns.Integrations.TSM.Installed(), line("TSM") })
+		end)
+
+		it("raising an error come from elsewhere until the next login, and the self-test says why", function()
+			installTSM({})
+			rawget(_G, "TSM_API").GetCustomPriceValue = function()
+				error("AuctionDB is broken")
+			end
+			assert.same({ nil, 260 }, { Prices.Auction(CLOTH), Prices.Worth(CLOTH) })
+			assert.matches("off after an error: .*AuctionDB is broken", line("TSM"))
+			-- Still installed: the choice of source stays.
+			assert.is_true(ns.Integrations.TSM.Installed())
+			rawget(_G, "TSM_API").GetCustomPriceValue = function()
+				calls[#calls + 1] = "called"
+				return 1
+			end
+			assert.is_nil(Prices.Auction(CLOTH))
+			assert.same({}, calls)
+			assert.same({}, Test.state.errors)
+		end)
+	end)
+
+	describe("with Auctionator and TSM", function()
+		after_each(function()
+			rawset(_G, "TSM_API", nil)
+		end)
+
+		it("come first from the source the profile chooses, then the other, then the merchant", function()
+			installAuctionator({ ["item:2589"] = 100 })
+			installTSM({ ["i:2589"] = { DBMarket = 120 }, ["i:1000"] = { DBMarket = 9000 } })
+			-- Auctionator by default.
+			assert.same({ 2000, "Auctionator" }, { Prices.Auction(CLOTH) })
+			-- Auctionator has no price for the sword: TSM's.
+			assert.same({ 9000, "TSM" }, { Prices.Auction(SWORD) })
+			ns.Storage:Set("Junk", "priceSource", "tsm")
+			assert.same({ 2400, "TSM" }, { Prices.Auction(CLOTH) })
+			-- Neither prices the tooth: the merchant's.
+			assert.same({ nil, 21 }, { Prices.Auction(JUNK), Prices.Worth(JUNK) })
+			-- In a profile text, a source this version knows.
+			local junk = ns.Modules:Get("Junk")
+			assert.same({ true, false }, { junk:Validate("priceSource", "tsm"), junk:Validate("priceSource", "ebay") })
 		end)
 	end)
 

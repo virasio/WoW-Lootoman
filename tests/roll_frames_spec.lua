@@ -1,49 +1,11 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local UI = require("tests.mocks.UI")
 
 -- Moving the game's roll frames in Edit Mode (Modules/RollFrames/RollFrames.lua).
 
 -- A stand-in for LibEditMode, as far as the mover uses it.
-local function newLibEditMode()
-	local lib = { frames = {}, callbacks = {}, editing = false }
-	-- Each frame gets its selection, as the library makes it: a child of the
-	-- frame whose click picks the frame.
-	lib.frameSelections = {}
-	function lib:AddFrame(frame, callback, default, name)
-		self.frames[frame] = { callback = callback, default = default, name = name }
-		local selection = UI.NewFake(frame)
-		selection:SetScript("OnMouseDown", function(picked) picked.picked = true end)
-		self.frameSelections[frame] = selection
-	end
-	function lib:RegisterCallback(event, callback)
-		self.callbacks[event] = self.callbacks[event] or {}
-		table.insert(self.callbacks[event], callback)
-		if event == "layout" and self.layout then
-			callback(self.layout, 1)
-		end
-	end
-	function lib:IsInEditMode()
-		return self.editing
-	end
-	function lib.Fire(event, ...)
-		if event == "enter" or event == "exit" then
-			lib.editing = event == "enter"
-		end
-		for _, callback in ipairs(lib.callbacks[event] or {}) do
-			callback(...)
-		end
-	end
-	function lib.SetLayout(name)
-		lib.layout = name
-		lib.Fire("layout", name, 1)
-	end
-	function lib.Drag(frame, point, x, y)
-		frame:ClearAllPoints()
-		frame:SetPoint(point, x, y)
-		lib.frames[frame].callback(frame, lib.layout, point, x, y)
-	end
-	return lib
-end
+local newLibEditMode = require("tests.helpers.editmode").New
 
 describe("moving the game's roll frames", function()
 	local ns, Test, lib, RollFrames, frames, container
@@ -99,6 +61,43 @@ describe("moving the game's roll frames", function()
 		assert.equals(frames[1], ns.Rolls.Module.PanelOf(frames[1]).frame.points[1][2])
 	end)
 
+	it("scales the frames from the Roll Panel's look while they are moved, stacked a scaled slot apart, and only then", function()
+		local Looks = ns.Rolls.Looks
+		Looks.Set("Default", "panel", "frameScale", 150)
+		Test.LayOutGameRolls()
+		-- Not moved: the game's layout and scale.
+		assert.same({ 1, { "CENTER", container, "BOTTOM", 0, 50 } }, { frames[1]:GetScale(), frames[1].points[#frames[1].points] })
+		lib.Drag(RollFrames.frame, "BOTTOMLEFT", 300, 400)
+		Test.LayOutGameRolls()
+		-- The offsets are the frames' own: at 1.5 they stand 150 apart on screen.
+		assert.same({ 1.5, 1.5 }, { frames[1]:GetScale(), frames[2]:GetScale() })
+		assert.same({ "CENTER", RollFrames.frame, "BOTTOM", 0, 150 }, frames[2].points[#frames[2].points])
+		-- The look changes: at once.
+		Looks.Set("Default", "panel", "frameScale", 80)
+		assert.equals(0.8, frames[1]:GetScale())
+		-- Back on the game's place: its scale too.
+		ns.Modules:SetEnabled("RollFrames", false)
+		assert.equals(1, frames[1]:GetScale())
+		-- The look-alikes in Edit Mode follow the scale on the moved place.
+		ns.Modules:SetEnabled("RollFrames", true)
+		lib.Fire("enter")
+		assert.equals(0.8, RollFrames.Cards()[1].frame:GetScale())
+		-- The look changes in Edit Mode: the look-alikes and their panels follow at once.
+		Looks.Set("Default", "panel", "frameScale", 120)
+		local card = RollFrames.Cards()[1].frame
+		assert.equals(1.2, card:GetScale())
+		Looks.Set("Default", "panel", "side", "left")
+		local left = false
+		for _, frame in ipairs(Loader.ui.frames) do
+			local anchor = frame.points[#frame.points]
+			if frame:IsShown() and anchor and anchor[2] == card and anchor[1] == "RIGHT" and anchor[3] == "LEFT" then
+				left = true
+			end
+		end
+		assert.is_true(left)
+		lib.Fire("exit")
+	end)
+
 	it("keeps a place per Edit Mode layout, and gives the game its place back on a reset", function()
 		lib.Drag(RollFrames.frame, "BOTTOMLEFT", 300, 400)
 		lib.SetLayout("Classic")
@@ -141,14 +140,18 @@ describe("moving the game's roll frames", function()
 		assert.same({ false, false, false }, { RollFrames.frame:IsShown(), card.frame:IsShown(), panel:IsShown() })
 	end)
 
-	it("works only while the loot rolls are tracked", function()
-		ns.Modules:SetEnabled("Rolls", false)
+	it("works only with the game's roll frames, not while the rolls are in the Loot Rolls window", function()
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		assert.same({ false, true }, { RollFrames:IsActive(), ns.Storage:Get("RollFrames", "enabled") })
 		lib.Fire("enter")
 		assert.is_nil(RollFrames.Cards()[1])
 		lib.Fire("exit")
-		ns.Modules:SetEnabled("Rolls", true)
+		ns.Storage:Set("Rolls", "rollIn", "game")
 		assert.is_true(RollFrames:IsActive())
+		-- One of the loot rolls' options: alone, it keeps them on.
+		RollsHelper.Off(ns)
+		ns.Modules:SetEnabled("RollFrames", true)
+		assert.same({ true, true }, { RollFrames:IsActive(), ns.Rolls.Module:IsActive() })
 	end)
 
 	it("shows no panels in Edit Mode while Show Who Rolled What is off, the selection over the look-alikes only", function()
@@ -219,27 +222,28 @@ describe("the Edit button beside the roll frames' checkbox", function()
 		page:Refresh()
 		assert.is_false(button:IsEnabled())
 		-- The note under the checkbox says where Edit Mode is; the checkbox
-		-- stands in the loot rolls' block, after the panels' option, greyed
-		-- while the game's frames are hidden and while the loot rolls are off.
-		local at, panels, ninja
+		-- stands in the loot rolls' block, first under Roll In, before the
+		-- panels' option, greyed while the rolls are in the Loot Rolls window.
+		local at, rollIn, panels
 		for index, item in ipairs(page.items) do
 			if item.text == "Move the Loot Roll Frames in Edit Mode" then
 				at = index
 			elseif item.text == "Show Who Rolled What" then
 				panels = index
-			elseif item.text == "Detect Ninja Looters" then
-				ninja = index
+			elseif item.text == "Roll In" then
+				rollIn = index
 			end
 		end
-		assert.same({ panels + 1, ninja - 1, 24 }, { at, at, page.items[at].indent })
+		assert.same({ rollIn + 1, panels - 1, 48 }, { at, at, page.items[at].indent })
 		assert.matches("Edit Mode", page.items[at].region.note:GetText())
 		ns.Modules:SetEnabled("RollFrames", true)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		page:Refresh()
 		assert.same({ false, false }, { check.enabled, button:IsEnabled() })
-		ns.Storage:Set("Rolls", "hideGameFrames", false)
-		ns.Modules:SetEnabled("Rolls", false)
+		ns.Storage:Set("Rolls", "rollIn", "game")
+		RollsHelper.Off(ns)
 		page:Refresh()
-		assert.same({ false, false }, { check.enabled, button:IsEnabled() })
+		-- Off with the rest: it can be turned on again, its button greyed.
+		assert.same({ true, false }, { check.enabled, button:IsEnabled() })
 	end)
 end)
