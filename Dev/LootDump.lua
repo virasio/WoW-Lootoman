@@ -3,8 +3,8 @@ local Bus, Compat = ns.Bus, ns.Compat
 
 -- Exists only when the addon runs from the repository: the packager removes
 -- the #@debug@ block from the TOC. After /ltm debug log on, it prints the loot
--- window and the loot events with their times, and shows values the client
--- keeps secret as <secret>, to check the loot functions in combat.
+-- window and the loot events, each line with its time, and shows values the
+-- client keeps secret as <secret>, to check the loot functions in combat.
 -- Development text is not translated.
 
 local EVENTS = { "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_BIND_CONFIRM", "LOOT_CLOSED" }
@@ -49,7 +49,8 @@ end
 
 for _, event in ipairs(EVENTS) do
 	Bus:OnEvent(event, "LootDump", function(name, ...)
-		ns.Debug(("%.2f %s(%s)"):format(Compat.GetTime(), name, showAll(...)))
+		-- The log stamps each line with its time.
+		ns.Debug(("%s(%s)"):format(name, showAll(...)))
 		if name == "LOOT_READY" then
 			dumpSlots()
 		end
