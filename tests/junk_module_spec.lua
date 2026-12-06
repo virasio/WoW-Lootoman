@@ -130,6 +130,9 @@ describe("Junk module", function()
 
 	describe("where auction prices come from", function()
 		local function page(addons)
+			-- Only the addons asked for: a page made before leaves its globals.
+			rawset(_G, "Auctionator", nil)
+			rawset(_G, "TSM_API", nil)
 			SettingsAPI.Install()
 			ns = Loader.LoadAddon({ skip = {} })
 			if addons.auctionator then

@@ -81,6 +81,14 @@ describe("prices", function()
 			assert.equals("Auctionator: working", report())
 		end)
 
+		it("come from another addon that offers Auctionator's API v1, without Auctionator itself", function()
+			installAuctionator({ ["item:2589"] = 100 })
+			Test.state.addons.Auctionator = nil
+			assert.same({ 2000, 1900 }, { Prices.Auction(CLOTH), Prices.Worth(CLOTH) })
+			assert.is_true(ns.Integrations.Auctionator.Installed())
+			assert.equals("Auctionator: working (API v1 without the Auctionator addon)", report())
+		end)
+
 		it("working give a bound item no auction price, as it cannot be sold there", function()
 			installAuctionator({ ["item:1000"] = 900000 })
 			local bound = { itemID = 1000, link = "item:1000", count = 1, bound = true }

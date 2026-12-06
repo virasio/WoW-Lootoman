@@ -8,8 +8,9 @@ local Compat, Prices, SelfTest = ns.Compat, ns.Prices, ns.SelfTest
 -- nil before its database has loaded. Auctionator has no callback for new
 -- prices.
 --
--- Used only while Auctionator is loaded and the function is there. A call that
--- raises an error turns the integration off until the next login; the
+-- Used whenever the function is there, whichever addon put it there: another
+-- price database may offer the same calls under Auctionator's name. A call
+-- that raises an error turns the integration off until the next login; the
 -- self-test shows the error, and prices come from another source or from
 -- merchants.
 ns.Integrations = ns.Integrations or {}
@@ -35,17 +36,17 @@ local function api()
 	return nil
 end
 
--- "missing" (not loaded), "noApi" (loaded without API v1), "working", or
--- "failed" and the error.
+-- "working" (API v1 is there, whatever addon offers it), "noApi" (Auctionator
+-- loaded without it), "missing", or "failed" and the error.
 function Integration.State()
 	if failure then
 		return "failed", failure
-	elseif not Compat.IsAddOnLoaded(ADDON) then
-		return "missing"
-	elseif not api() then
+	elseif api() then
+		return "working"
+	elseif Compat.IsAddOnLoaded(ADDON) then
 		return "noApi"
 	end
-	return "working"
+	return "missing"
 end
 
 -- Whether it is installed as a source of prices: loaded with its API, even
@@ -79,7 +80,7 @@ SelfTest.AddReport(function()
 	local texts = {
 		missing = "not installed",
 		noApi = "loaded, but without API v1: prices come from merchants",
-		working = "working",
+		working = Compat.IsAddOnLoaded(ADDON) and "working" or "working (API v1 without the Auctionator addon)",
 	}
 	return "Auctionator: " .. (texts[state] or ("off after an error: " .. tostring(problem)))
 end)
