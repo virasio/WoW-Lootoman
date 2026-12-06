@@ -737,6 +737,16 @@ function Frames.BackgroundPad(layout)
 	return pad
 end
 
+-- How far the background reaches past the rows on each side, as drawn: a
+-- soft edge as far as it fades, else the plain background with its edge.
+function Frames.BackgroundReach(layout)
+	local background = layout.parts.background
+	if background.border == "soft" and background.fill ~= "none" then
+		return Frames.BackgroundMargin(layout)
+	end
+	return Frames.BackgroundPad(layout)
+end
+
 -- Draws a design's background behind its frame.
 function Frames.StyleBackground(back, layout)
 	ns.LookDraw.Box(back, layout.parts.background, { margin = Frames.BackgroundMargin(layout), pad = Frames.BackgroundPad(layout),
@@ -867,8 +877,9 @@ function FeedMixin:SetOptions(options)
 	Frames.ApplyLayout(self.warningRow, layout)
 	placeWarnings(self)
 	Frames.StyleBackground(self.frame.Back, layout)
-	-- Edit Mode's selection covers the background, which reaches past the rows.
-	ns.EditMode.Outset(self.frame, Frames.BackgroundPad(layout))
+	-- Edit Mode's selection covers the background, which reaches past the
+	-- rows, a soft edge's fade too.
+	ns.EditMode.Outset(self.frame, Frames.BackgroundReach(layout))
 	for _, rowFrame in ipairs(self.rows) do
 		Frames.ApplyLayout(rowFrame, layout)
 	end

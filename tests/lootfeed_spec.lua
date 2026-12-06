@@ -200,6 +200,15 @@ describe("loot feed module", function()
 		ns.Feed.Looks.SetDesign("Default", "background", "border", "line")
 		ns.Feed.Looks.SetDesign("Default", "background", "borderWidth", 2)
 		assert.same({ "TOPLEFT", frame, "TOPLEFT", -10, 10 }, selection.points[1])
+		-- A soft edge: as far as it fades, half a row past the rows.
+		ns.Feed.Looks.SetDesign("Default", "background", "fill", "color")
+		ns.Feed.Looks.SetDesign("Default", "background", "border", "soft")
+		local margin = ns.Feed.Frames.BackgroundMargin(module:Layout())
+		assert.is_true(margin > 10)
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -margin, margin }, selection.points[1])
+		-- Without a fill there is nothing to fade.
+		ns.Feed.Looks.SetDesign("Default", "background", "fill", "none")
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -8, 8 }, selection.points[1])
 	end)
 
 	it("shows what the player loots", function()
