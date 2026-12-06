@@ -108,6 +108,32 @@ describe("the live window", function()
 		assert.same({ "|cff1eff00Boots|r" }, items())
 	end)
 
+	it("shows a roll's drop once when the whole loot history is read again, and redraws once for it", function()
+		local window = LiveWindow.Frame()
+		-- A run's earlier drops, over before the window opened.
+		for listID = 1, 30 do
+			Test.state.lootDrops[#Test.state.lootDrops + 1] = { encounterID = 1, listID = listID, link = BOOTS,
+				rolls = { player("Brina", "MAGE", 5) }, allPassed = true }
+		end
+		Test.FireEvent("LOOT_HISTORY_UPDATE_ENCOUNTER", 1)
+		Test.StartRoll(7, { name = "Mail Helm", link = HELM, quality = 2 })
+		choose(7, 0)
+		assert.same({ "|cff1eff00Mail Helm|r" }, items())
+		-- The roll's drop comes with a refresh of the encounter, not on its own.
+		Test.state.lootDrops[#Test.state.lootDrops + 1] = { encounterID = 2, listID = 1, link = HELM,
+			rolls = { player("Brina", "MAGE", 4), player("Tester", "WARRIOR", 4) } }
+		local redraws, redraw = 0, LiveWindow.Redraw
+		LiveWindow.Redraw = function(...)
+			redraws = redraws + 1
+			return redraw(...)
+		end
+		Test.FireEvent("LOOT_HISTORY_UPDATE_ENCOUNTER", 2)
+		LiveWindow.Redraw = redraw
+		assert.equals(1, redraws)
+		assert.same({ "|cff1eff00Mail Helm|r" }, items())
+		assert.matches("Brina", window.rows[1].panel.lines[1].text:GetText())
+	end)
+
 	it("opens with the roll you chose, also when you chose last and the game ended it at once", function()
 		local window = LiveWindow.Frame()
 		Test.StartRoll(7, { name = "Mail Helm", link = HELM, quality = 2 })

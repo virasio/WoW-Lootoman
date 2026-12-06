@@ -409,6 +409,18 @@ Model.Subscribe(function(kind, value)
 			History.Record(value)
 			ns.Rolls.HistoryWindow.Changed()
 		end
+	elseif kind == "drops" then
+		-- A refresh of the whole loot history: each panel and drop, then
+		-- each window once.
+		for _, rollID in ipairs(value.rolls) do
+			Rolls.Redraw(rollID)
+		end
+		if Rolls.KeepsHistory() and Groups.Current() then
+			for _, drop in ipairs(value.drops) do
+				History.Record(drop)
+			end
+			ns.Rolls.HistoryWindow.Changed()
+		end
 	end
 	ns.Rolls.LiveWindow.OnModel(kind, value)
 end)

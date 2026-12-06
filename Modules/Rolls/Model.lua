@@ -33,7 +33,9 @@ local ended = {}
 local subscribers = {}
 
 -- fn(kind, value) on every change: "roll" with a roll ID (its view changed),
--- "drop" with a drop (the loot history has news of it), "clear".
+-- "drop" with a drop (the loot history has news of it), "drops" with
+-- { drops = …, rolls = … } (the whole loot history read again: its drops,
+-- already bound, and the roll IDs whose views may have changed), "clear".
 function Model.Subscribe(fn)
 	subscribers[#subscribers + 1] = fn
 end
@@ -150,12 +152,6 @@ local function verify(rollID)
 	return false
 end
 
-local function changedRolls(list)
-	for _, rollID in ipairs(list) do
-		notify("roll", rollID)
-	end
-end
-
 -- A roll the game opened, or nil when it is gone already; rollTime: its
 -- length in milliseconds (START_LOOT_ROLL's), else what it has left when
 -- first seen (a roll open before a /reload).
@@ -245,17 +241,32 @@ function Model.UpdateDrop(encounterID, listID)
 end
 
 -- Every drop the loot history holds (at the start, LOOT_HISTORY_UPDATE_ENCOUNTER).
+-- One message for all of them, sent after they are bound to their rolls: a
+-- window that hears of a drop finds its roll, and redraws once for the lot
+-- rather than once per drop of the whole run.
 function Model.RefreshDrops()
+	local batch = { drops = {}, rolls = {} }
 	for _, drop in ipairs(Compat.GetLootDrops()) do
 		local key = store(drop)
 		if key then
-			notify("drop", drops[key])
+			batch.drops[#batch.drops + 1] = drops[key]
 		end
 	end
-	changedRolls(bind())
-	for rollID in pairs(rolls) do
-		notify("roll", rollID)
+	-- Each roll once: the ones the binding changed, then every open one.
+	local told = {}
+	local function tell(rollID)
+		if not told[rollID] then
+			told[rollID] = true
+			batch.rolls[#batch.rolls + 1] = rollID
+		end
 	end
+	for _, rollID in ipairs(bind()) do
+		tell(rollID)
+	end
+	for rollID in pairs(rolls) do
+		tell(rollID)
+	end
+	notify("drops", batch)
 end
 
 -- The loot history was cleared: the drops go, the rolls stay unbound.

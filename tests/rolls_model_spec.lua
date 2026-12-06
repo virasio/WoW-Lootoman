@@ -160,6 +160,28 @@ describe("the loot rolls' model", function()
 		assert.is_nil(Model.Roll(7).drop)
 	end)
 
+	it("tells a refresh of the loot history once, its drops already bound to their rolls", function()
+		Test.state.lootDrops = { { encounterID = 5, listID = 1, link = HELM, rolls = {} }, { encounterID = 5, listID = 2, link = RING, rolls = {} } }
+		Test.state.rolls[7] = { rollID = 7, name = "Ring", link = RING }
+		Model.AddRoll(7)
+		local batches, boundWhenTold = {}, nil
+		Model.Subscribe(function(kind, value)
+			if kind == "drops" then
+				batches[#batches + 1] = value
+				boundWhenTold = Model.Roll(7).drop
+			end
+		end)
+		heard = {}
+		Model.RefreshDrops()
+		assert.equals(1, #batches)
+		-- Nothing else: no message per drop or per roll.
+		assert.equals(1, #heard)
+		assert.equals("drops", heard[1][1])
+		assert.equals(2, #batches[1].drops)
+		assert.same({ 7 }, batches[1].rolls)
+		assert.equals("5:2", boundWhenTold)
+	end)
+
 	it("takes a drop made from the chat for a roll the history never showed, until the history's own comes", function()
 		roll(7, HELM)
 		Test.state.time = 3

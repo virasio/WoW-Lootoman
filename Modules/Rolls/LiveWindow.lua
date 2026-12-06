@@ -639,16 +639,28 @@ function LiveWindow.Chose(rollID)
 	end)
 end
 
--- The model's news: a drop new since the window opened joins it; any
--- change redraws it.
+-- A drop new since the window opened joins it, unless a row has it (a roll's,
+-- once bound to it).
+local function takeDrop(drop)
+	if drop and drop.key and not known[drop.key] then
+		known[drop.key] = true
+		if not find(nil, drop.key) then
+			add({ key = drop.key })
+		end
+	end
+end
+
+-- The model's news: new drops join the window; any change redraws it, once
+-- for a refresh of the whole loot history.
 function LiveWindow.OnModel(kind, value)
 	if not frame or not frame:IsShown() then
 		return
 	end
-	if kind == "drop" and value and value.key and not known[value.key] then
-		known[value.key] = true
-		if not find(nil, value.key) then
-			add({ key = value.key })
+	if kind == "drop" then
+		takeDrop(value)
+	elseif kind == "drops" then
+		for _, drop in ipairs(value.drops) do
+			takeDrop(drop)
 		end
 	end
 	LiveWindow.Redraw()
