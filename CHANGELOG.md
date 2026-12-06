@@ -1,5 +1,13 @@
 # Lootoman changelog
 
+## 1.0.1
+
+Fixes for the loot rolls, and auction prices and other addons' help found by what they offer, not by their names.
+
+- **No more freezes after a roll** that grew longer as a dungeon went on: the Loot Rolls window and the roll history are redrawn once for each change instead of once for every drop of the run.
+- **Each drop once in the Loot Rolls window:** a roll's item no longer shows a second time as a row of its own.
+- **Prices and advice from any addon that offers the same calls:** Auctionator's and TSM's prices, QuestieDB's quests, Pawn's and Forever Leveling BiS's advice now work whenever their API is there, also when another addon brings it.
+
 ## 1.0
 
 Every window your way: looks for the loot rolls and the highlights, and the loot rolls rearranged. For WoW Forever only.
