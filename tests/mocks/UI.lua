@@ -183,6 +183,11 @@ end
 function methods:SetGradient(orientation, from, to) self.gradient = { orientation, from, to } end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
+-- Before any SetTextColor, its font object's colour: white here.
+function methods:GetTextColor()
+	local color = self.color or { 1, 1, 1 }
+	return color[1], color[2], color[3], 1
+end
 function methods:SetJustifyH(justify) self.justify = justify end
 function methods:SetTexture(texture) self.texture, self.colorTexture = texture, nil end
 function methods:SetAtlas(atlas) self.atlas = atlas end

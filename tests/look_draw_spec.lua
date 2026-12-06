@@ -130,15 +130,18 @@ describe("drawing look parts", function()
 		assert.same({ 0, 0, 0, 1 }, text.shadowColor)
 	end)
 
-	it("colour a text in its own colour, or in the game's when it has one", function()
+	it("colour a text in its own colour, or in the game's: the one given, else the text's first", function()
 		local text = holder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		text:SetTextColor(0.9, 0.8, 0.1)
 		LookDraw.Text(text, LookParts.Merge(textSpec, { colorMode = "own", color = "ff8000" }), { 0, 1, 0 })
 		assert.same({ 1, 128 / 255, 0 }, text.color)
 		LookDraw.Text(text, LookParts.Merge(textSpec, {}), { 0, 1, 0 })
 		assert.same({ 0, 1, 0 }, text.color)
-		text.color = nil
+		-- Back to the game's colours with none given: the colour it had before
+		-- the look's, not the look's own left on it.
+		LookDraw.Text(text, LookParts.Merge(textSpec, { colorMode = "own", color = "ff8000" }))
 		LookDraw.Text(text, LookParts.Merge(textSpec, {}))
-		assert.is_nil(text.color)
+		assert.same({ 0.9, 0.8, 0.1 }, text.color)
 	end)
 
 	it("put a plate close around a text, which follows the text", function()

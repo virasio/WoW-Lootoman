@@ -279,6 +279,8 @@ function LookDraw.Text(fontString, part, gameColor, options)
 	options = options or {}
 	if not fontString.lookFont then
 		fontString.lookFont = fontString:GetFont()
+		-- Its own colour, for the game's colours again after one of the look's.
+		fontString.lookColor = { fontString:GetTextColor() }
 	end
 	local style = LookParts.STYLES[part.style] or LookParts.STYLES.none
 	if fontString.lookFont then
@@ -294,6 +296,8 @@ function LookDraw.Text(fontString, part, gameColor, options)
 		fontString:SetTextColor(LookParts.RGBA(part.color))
 	elseif gameColor then
 		fontString:SetTextColor(gameColor[1], gameColor[2], gameColor[3])
+	elseif fontString.lookColor and fontString.lookColor[1] then
+		fontString:SetTextColor(fontString.lookColor[1], fontString.lookColor[2], fontString.lookColor[3])
 	end
 	fontString.lookPlateOn = part.plate
 	if part.plate then
