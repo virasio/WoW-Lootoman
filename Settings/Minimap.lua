@@ -5,8 +5,8 @@ local Bus, Compat, L, Storage = ns.Bus, ns.Compat, ns.L, ns.Storage
 -- addon after installing it. A click opens the options; a right click a menu:
 -- the options, the loot feed's look, the highlights' look (where the client
 -- has the highlights), the loot rolls' look, the junk window, the loot
--- rolls' ninja rules and history, and the bug report. An entry whose feature is off asks to turn it
--- on.
+-- rolls' ninja rules and history, and the bug report. An entry whose feature
+-- is off asks to turn it on.
 --
 -- The icon is a round button on the minimap's edge, as LibDBIcon draws its
 -- buttons (the same textures), with a global name so minimap button
