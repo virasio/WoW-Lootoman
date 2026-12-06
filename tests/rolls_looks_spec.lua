@@ -174,6 +174,13 @@ describe("the Loot Rolls window's rows in a look", function()
 		assert.same({ false, true }, { row.timer:IsShown(), row.seconds:IsShown() })
 		ns.Rolls.DropRow.SetTimer(row, 0.5)
 		assert.equals("30", row.seconds:GetText())
+		-- A plate around the seconds comes and goes with them.
+		Looks.Set("Default", "texts.status", "plate", true)
+		row = frame.rows[1]
+		assert.is_true(row.seconds.lookPlate:IsShown())
+		Looks.Set("Default", "window.timer", "kind", "bar")
+		row = frame.rows[1]
+		assert.same({ false, false }, { row.seconds:IsShown(), row.seconds.lookPlate:IsShown() })
 	end)
 
 	it("hide whether to need while the look leaves it out, and set the rows' gap and order", function()

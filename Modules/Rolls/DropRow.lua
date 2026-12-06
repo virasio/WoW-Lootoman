@@ -314,10 +314,10 @@ function DropRow.DrawPlain(row, view)
 	row.item.name:SetText(nameOf(view and view.link))
 	row.item.status:SetText("")
 	row.item.note:SetText("")
-	row.item.advice:Hide()
+	ns.LookDraw.TextShown(row.item.advice, false)
 	if row.timer then
 		row.timer:Hide()
-		row.seconds:Hide()
+		ns.LookDraw.TextShown(row.seconds, false)
 	end
 	local height = DropRow.BELOW_ITEM + 2
 	if row.buttons and view then
@@ -388,7 +388,7 @@ draw = function(row, view, note)
 		if look.lines.advice then
 			advice, color = ns.Rolls.NeedAdvice.Line(link)
 		end
-		row.item.advice:SetShown(advice ~= nil)
+		ns.LookDraw.TextShown(row.item.advice, advice ~= nil)
 		if advice then
 			row.item.advice:SetText(advice)
 			if look.texts.advice.colorMode == "own" then
@@ -413,7 +413,7 @@ draw = function(row, view, note)
 		row.timerTotal = view and view.timerTotal or nil
 		local seconds = timed and look.window.timer.kind == "seconds" and row.timerTotal ~= nil
 		row.timer:SetShown(timed and not seconds)
-		row.seconds:SetShown(seconds)
+		ns.LookDraw.TextShown(row.seconds, seconds)
 		if timed then
 			local bar = seconds and row.seconds or row.timer
 			bar:ClearAllPoints()
