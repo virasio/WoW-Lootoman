@@ -712,6 +712,22 @@ function HistoryWindow.Changed()
 	HistoryWindow.Redraw()
 end
 
+-- The loot history brought drops: the window judges again and redraws once,
+-- in the next frame, however many come in this one (a roll's end brings
+-- several events at once). Hidden, it waits to be shown, which draws it.
+local redrawSoon = false
+function HistoryWindow.ChangedSoon()
+	judged = {}
+	if redrawSoon or not frame or not frame:IsShown() then
+		return
+	end
+	redrawSoon = true
+	Compat.After(0, function()
+		redrawSoon = false
+		HistoryWindow.Redraw()
+	end)
+end
+
 function HistoryWindow.Hide()
 	if frame then
 		frame:Hide()

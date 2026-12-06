@@ -169,13 +169,24 @@ describe("the roll history window", function()
 		assert.is_nil(frame.groupButtons[2].counts:GetText():find("RaidTargetingIcon", 1, true))
 	end)
 
-	it("follows the history: a drop kept while it is open shows at once", function()
+	it("follows the history: a drop kept while it is open shows in the next frame, drawn once for many", function()
 		local _, second = fixture()
 		Window.Open()
 		local frame = Window.Frame()
+		local redraws, redraw = 0, Window.Redraw
+		Window.Redraw = function(...)
+			redraws = redraws + 1
+			return redraw(...)
+		end
 		Test.StartRoll(7, { name = "Mail Helm", link = HELM, quality = 2 })
 		Test.SetLootDrop({ encounterID = 3, listID = 1, link = HELM, rolls = { choice("Kael", "PRIEST", 4) } })
+		Test.SetLootDrop({ encounterID = 3, listID = 1, link = HELM, rolls = { choice("Kael", "PRIEST", 2, 40) } })
+		Test.FireEvent("LOOT_HISTORY_UPDATE_ENCOUNTER", 3)
 		assert.equals(2, #second.drops)
+		assert.equals(0, redraws)
+		Test.Advance(0)
+		Window.Redraw = redraw
+		assert.equals(1, redraws)
 		assert.equals(2, frame.dropCount)
 	end)
 
