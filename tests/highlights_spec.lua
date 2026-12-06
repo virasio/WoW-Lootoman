@@ -590,6 +590,39 @@ describe("gathering highlights' sparkles", function()
 		assert.is_false(label.plate.shown)
 	end)
 
+	it("lay the plate around both the icon and the name, the wider or the taller of them", function()
+		local function anchors(box, point)
+			local found = {}
+			for _, anchor in ipairs(box.points) do
+				if anchor[1] == point then
+					found[#found + 1] = anchor[2]
+				end
+			end
+			return found
+		end
+		set("icon", "size", 48)
+		target({ isObject = true, isDead = false, cursor = 3, inReach = true, name = "Tin" })
+		local label = Sparkles.Create().label
+		-- A short name under a big icon: as wide as the icon.
+		assert.same({ { label.icon }, { label.icon } }, { anchors(label.plate, "LEFT"), anchors(label.plate, "RIGHT") })
+		-- A long one: as wide as the name, without laying the label out again.
+		target(HERB)
+		assert.same({ { label.name }, { label.name } }, { anchors(label.plate, "LEFT"), anchors(label.plate, "RIGHT") })
+		-- A name the client keeps secret is not measured: the plate goes by it.
+		Test.state.softInteractName = { secret = true }
+		target({ isObject = true, isDead = false, cursor = 3, inReach = true })
+		assert.same({ label.name }, anchors(label.plate, "LEFT"))
+		Test.state.softInteractName = nil
+		-- Beside a small icon, a big text: as tall as the text.
+		set("icon", "size", 12)
+		set("text", "size", 24)
+		set("name", "place", "right")
+		target(HERB)
+		assert.same({ { label.name }, { label.name } }, { anchors(label.plate, "TOP"), anchors(label.plate, "BOTTOM") })
+		set("text", "size", 10)
+		assert.same({ label.icon }, anchors(label.plate, "TOP"))
+	end)
+
 	it("show a name the client keeps secret, and the icon alone when there is no name", function()
 		local secret = { secret = true }
 		Test.state.softInteractName = secret

@@ -164,12 +164,22 @@ function methods:SetColorTexture(r, g, b, a) self.colorTexture, self.texture = {
 -- About 7 pixels a letter (not a byte: "×" is two bytes in UTF-8); an atlas
 -- in the text (a coin) is one letter.
 function methods:GetUnboundedStringWidth()
+	-- A secret text's size is secret too, as the client gives it.
+	if type(self.text) == "table" and self.text.secret then
+		return { secret = true }
+	end
 	return select(2, (self.text or ""):gsub("|A[^|]*|a", "M"):gsub("[^\128-\191]", "")) * 7
 end
 -- A text without a width of its own is as wide as its letters.
 function methods:GetStringWidth() return self:GetUnboundedStringWidth() end
 -- A text wraps every 520 pixels, 14 pixels a line.
-function methods:GetStringHeight() return 14 * math.max(1, math.ceil(self:GetUnboundedStringWidth() / 520)) end
+function methods:GetStringHeight()
+	local width = self:GetUnboundedStringWidth()
+	if type(width) == "table" then
+		return width
+	end
+	return 14 * math.max(1, math.ceil(width / 520))
+end
 function methods:SetGradient(orientation, from, to) self.gradient = { orientation, from, to } end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end

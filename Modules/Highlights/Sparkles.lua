@@ -176,6 +176,56 @@ function Sparkles.CreateLabel(frame)
 	return label
 end
 
+-- The plate under the label: around the icon and the name together, as far
+-- as the wider (above or below the icon) or the taller (beside it) of the
+-- two reaches. The name's width is read only when the client lets it read
+-- it: in a fight it may keep the target's name secret, and then the plate
+-- goes by the name. Returns whether it went by the icon's width.
+local function placePlate(label, look, hasIcon, hasName)
+	local plate, icon, name = label.plate, label.icon, label.name
+	plate:ClearAllPoints()
+	if hasName and hasIcon then
+		local place = look.name.place
+		if place == "below" or place == "above" then
+			local width = name:GetStringWidth()
+			local iconWider = not Compat.IsSecret(width) and look.icon.size + 8 > width + 12
+			if place == "below" then
+				plate:SetPoint("TOP", icon, "TOP", 0, 4)
+				plate:SetPoint("BOTTOM", name, "BOTTOM", 0, -4)
+			else
+				plate:SetPoint("TOP", name, "TOP", 0, 4)
+				plate:SetPoint("BOTTOM", icon, "BOTTOM", 0, -4)
+			end
+			if iconWider then
+				plate:SetPoint("LEFT", icon, "LEFT", -4, 0)
+				plate:SetPoint("RIGHT", icon, "RIGHT", 4, 0)
+			else
+				plate:SetPoint("LEFT", name, "LEFT", -6, 0)
+				plate:SetPoint("RIGHT", name, "RIGHT", 6, 0)
+			end
+			return iconWider
+		end
+		if place == "left" then
+			plate:SetPoint("LEFT", name, "LEFT", -6, 0)
+			plate:SetPoint("RIGHT", icon, "RIGHT", 4, 0)
+		else
+			plate:SetPoint("LEFT", icon, "LEFT", -4, 0)
+			plate:SetPoint("RIGHT", name, "RIGHT", 6, 0)
+		end
+		-- The text's size is its height: a plain number, never secret.
+		local tallest = look.text.size > look.icon.size and name or icon
+		plate:SetPoint("TOP", tallest, "TOP", 0, 4)
+		plate:SetPoint("BOTTOM", tallest, "BOTTOM", 0, -4)
+	elseif hasName then
+		plate:SetPoint("TOPLEFT", name, "TOPLEFT", -6, 4)
+		plate:SetPoint("BOTTOMRIGHT", name, "BOTTOMRIGHT", 6, -4)
+	else
+		plate:SetPoint("TOPLEFT", icon, "TOPLEFT", -4, 4)
+		plate:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -4)
+	end
+	return nil
+end
+
 -- How a label is laid out in a highlights' look (Looks.lua, as it is drawn):
 -- the icon's size and its height above the stars; the name under the icon
 -- (or above it, at the label's centre), or beside it (the icon at the
@@ -190,47 +240,30 @@ function Sparkles.Layout(label, look, hasIcon, hasName)
 	label.name:ClearAllPoints()
 	LookDraw.Text(label.name, look.text, nil, { platePad = { 4, 2 } })
 	local place, gap = look.name.place, look.name.gap
-	local plate = label.plate
-	plate:ClearAllPoints()
 	if hasName and hasIcon then
 		if place == "below" or place == "above" then
 			label.name:SetPoint("CENTER", label, "CENTER", 0, 0)
 			if place == "below" then
 				label.icon:SetPoint("BOTTOM", label.name, "TOP", 0, gap)
-				plate:SetPoint("TOP", label.icon, "TOP", 0, 4)
-				plate:SetPoint("BOTTOM", label.name, "BOTTOM", 0, -4)
 			else
 				label.icon:SetPoint("TOP", label.name, "BOTTOM", 0, -gap)
-				plate:SetPoint("TOP", label.name, "TOP", 0, 4)
-				plate:SetPoint("BOTTOM", label.icon, "BOTTOM", 0, -4)
 			end
-			plate:SetPoint("LEFT", label.name, "LEFT", -6, 0)
-			plate:SetPoint("RIGHT", label.name, "RIGHT", 6, 0)
 		else
 			label.icon:SetPoint("CENTER", label, "CENTER", 0, 0)
 			if place == "left" then
 				label.name:SetPoint("RIGHT", label.icon, "LEFT", -gap, 0)
-				plate:SetPoint("LEFT", label.name, "LEFT", -6, 0)
-				plate:SetPoint("RIGHT", label.icon, "RIGHT", 4, 0)
 			else
 				label.name:SetPoint("LEFT", label.icon, "RIGHT", gap, 0)
-				plate:SetPoint("LEFT", label.icon, "LEFT", -4, 0)
-				plate:SetPoint("RIGHT", label.name, "RIGHT", 6, 0)
 			end
-			plate:SetPoint("TOP", label.icon, "TOP", 0, 4)
-			plate:SetPoint("BOTTOM", label.icon, "BOTTOM", 0, -4)
 		end
 	elseif hasName then
 		label.name:SetPoint("CENTER", label, "CENTER", 0, 0)
-		plate:SetPoint("TOPLEFT", label.name, "TOPLEFT", -6, 4)
-		plate:SetPoint("BOTTOMRIGHT", label.name, "BOTTOMRIGHT", 6, -4)
 	else
 		label.icon:SetPoint("CENTER", label, "CENTER", 0, 0)
-		plate:SetPoint("TOPLEFT", label.icon, "TOPLEFT", -4, 4)
-		plate:SetPoint("BOTTOMRIGHT", label.icon, "BOTTOMRIGHT", 4, -4)
 	end
-	LookDraw.Box(plate, look.plate, { onHolder = true })
-	plate:SetShown(look.plate.fill ~= "none" or look.plate.border ~= "none")
+	label.iconWider = placePlate(label, look, hasIcon, hasName)
+	LookDraw.Box(label.plate, look.plate, { onHolder = true })
+	label.plate:SetShown(look.plate.fill ~= "none" or look.plate.border ~= "none")
 	LookDraw.TextShown(label.name, hasName)
 	label.icon:SetShown(hasIcon)
 	label:SetAlpha(look.label.opacity / 100)
@@ -280,6 +313,14 @@ function Sparkles.Label(shown)
 	if label.laidLook ~= shown.look or label.laidIcon ~= hasIcon or label.laidName ~= hasName then
 		Sparkles.Layout(label, shown.look, hasIcon, hasName)
 		label.laidLook, label.laidIcon, label.laidName = shown.look, hasIcon, hasName
+	elseif label.iconWider ~= nil then
+		-- Another name under or over the icon: the plate as wide as the wider
+		-- of the two, placed again only when that changes.
+		local width = label.name:GetStringWidth()
+		local iconWider = not Compat.IsSecret(width) and shown.look.icon.size + 8 > width + 12
+		if iconWider ~= label.iconWider then
+			label.iconWider = placePlate(label, shown.look, hasIcon, hasName)
+		end
 	end
 	label:SetShown(hasIcon or hasName)
 end
