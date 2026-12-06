@@ -38,7 +38,7 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 
 ### Junk
 
-![The junk window, throwing away: the junk on top, the suggestions, then the rest by kind, with prices](screenshots/junk-window.png)
+![The junk window, throwing away: the junk on top, then the rest by kind with prices, and an item's tooltip naming where its auction price came from](screenshots/junk-window.png)
 
 - Junk is every gray item and every item you marked as junk, but not an item you marked "not junk". Lootoman also suggests what else could go; a suggestion becomes junk only when you send it there.
 - *Enable Junk Management* turns all of it on or off; turned off, the game's own sell-junk button is back.
