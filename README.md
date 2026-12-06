@@ -15,9 +15,9 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 
 ### Loot feed
 
-![The loot feed: two cloths, reputation, money and the junk in one row](screenshots/loot-feed.png)
+![The loot feed: a rare dagger, the junk in one row, money, reputation and wool cloth](screenshots/loot-feed.png)
 
-![The same loot as icons: the junk, money, reputation and the cloths, each amount on its icon](screenshots/loot-feed-icons.png)
+![The same loot as icons: the dagger, the junk, money, reputation and two cloths, each amount on its icon](screenshots/loot-feed-icons.png)
 
 - What you pick up appears next to the centre of the screen and fades out: items, currencies, money, reputation and, if you want, experience. Repeated items merge into one row with a count, and all junk (gray items and items you marked as junk) gathers in one row, "Junk", which lists them in its tooltip. When much is looted at once, the rows come in one after another and leave the same way. Money from merchants, mail, trade, the auction house and banks is not loot and is not shown.
 - Quest items carry the bags' gold quest border on their icon. Point at a row to see the item's or currency's tooltip, or money, experience and reputation in full; the feed waits while you do. Shift-click an item row to put its link into the chat; right-click a piece of gear you just looted to equip it. Other clicks go through to the game world, but for a kept item.
@@ -34,7 +34,7 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 - The feed is placed with the game's Edit Mode, with its own position in every Edit Mode layout.
 - **Low-space warning**: one warning row sits at the feed's edge where its oldest row is, then a kept item, and the rows stack after them. It shows while any of three thresholds you turn on is reached: free slots in all bags, in the general bags (on by default, at 3 or fewer: only they take gear and junk), or in the reagent bag. Its number is a text you write with tokens, such as `{general}+{reagent|1eff00}` (the default, "3+2") or `{free} / {total}`, each named with what it stands for under the field; its tooltip lists every kind of bag; a click opens the junk window while junk management is on. It follows the look's design like any row: a bag with a red border and "Few free bag slots" as its name.
 
-![The look window on its Content tab, the sample rows on the right](screenshots/look-window.png)
+![The look window on its Content tab, the sample rows on the right on a dark blue background with the game's border](screenshots/look-window.png)
 
 ### Junk
 
@@ -57,11 +57,14 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 
 ### Gathering highlights (WoW Forever)
 
-![A herb sparkling, its icon and its name over it](screenshots/highlights.png)
+![A Mageroyal sparkling with gold stars, its icon and its name over it](screenshots/highlights.png)
 
 - The object you are about to loot sparkles with a few small gold stars: the one your Interact key would use, within about 15 yards. Herbs, ore veins, chests and quest objects all sparkle alike, each kind with its own switch under *Highlight Lootable Objects*. The sparkles are bright in reach, quieter further away, and faint on what you can't use yet (a locked chest, too little skill).
 - *Only What You Can Gather* (on by default) lights herbs only with Herbalism, ore only with Mining and corpses only with Skinning; turn it off to see them anyway, say to help a friend who gathers.
 - **Highlight looks**: how the highlights look is a named look, shared by every profile; each profile uses one, chosen right under the switch (*Highlight Look*) from a menu like the feed's, and *Edit* opens its window, with a sample herb under still stars. *Sparkles*: how bright the stars are and their colour (gold by default); what shows over them (the object's interaction icon and its name, the icon alone, or nothing) and at which opacity. *Icon and Name*: the icon's size and its height over the stars; the name under, over, left or right of the icon, at a gap you set; the name's size, colour (white by default), style (a shadow, an outline, a thick outline) and a plate close around it; and a box under the icon and the name together, with a background and a border, so it reads over any landscape. The game's own icon stays off over a sparkling object, so you see one icon only.
+
+![The highlight look window on its Sparkles tab, a sample herb under still stars on the right](screenshots/highlight-look-window.png)
+
 - One object at a time: the game tells addons only about the one its soft targeting picks.
 - Corpses you can skin now sparkle too (*Corpses to Skin*): once a corpse is looted, or if it has no loot, so you see which corpses others have looted. With too little skill they sparkle faintly.
 - A quest object is one the game says a quest wants, or one the text of an unfinished objective in your quest log names, so it sparkles before you collect the first one. Chests are known by their cursor and name, and any object you loot that is none of the kinds counts as a chest from then on.
@@ -70,7 +73,7 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 
 ### Loot rolls
 
-![The panel beside the game's roll frame in a group of five: each player's choice and roll in class colours, a skull on two marked needs](screenshots/loot-rolls.png)
+![The panel beside the game's roll frame in a group of five: each player's choice and roll in class colours, your own line last](screenshots/loot-rolls.png)
 
 - *Roll In* chooses where you roll: in the game's roll frames, with what Lootoman adds to them (the default), or in the Loot Rolls window with its own buttons, the game's frames hidden. Each part below has its own option, and with all of them off Lootoman leaves the rolls alone.
 - Beside each of the game's loot roll frames (*Show Who Rolled What*), a panel shows who chose what on that roll and what they rolled, in class colours, as it happens: in a group of five a line per player (the game's icon for the choice, the roll, the leader, the winner's checkmark, your own line), in a raid a few short lines (who leads, how many needed, greed and pass with their counts, who has not chosen), each naming its players in its tooltip. The game's roll frames, their buttons and the bind question stay as they are.
@@ -83,9 +86,12 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 - **The Loot Rolls window** (*Open the Loot Rolls Window After Your Choice*, on by default): once you have chosen on a roll, it opens with that roll and the group's other rolls still going, and every item rolled on while it is open joins it, each with its item, who won it with which button and roll (or *All passed*), and the panel's lines under it. Closed, it opens again at your next choice. It stands at the screen's left until you move it, with the mouse or in Edit Mode, a place for each Edit Mode layout; in Edit Mode it shows made-up rolls, and clicking it there opens its look's window. Its height is yours, from its bottom right corner.
 - **Rolling in the Loot Rolls window** (*Roll In: The Loot Rolls Window*): the game's roll frames no longer show, and each roll comes into the Loot Rolls window as it starts. The rolls waiting for your choice stand on top, newest first, each with need, greed and pass (the game's buttons' look, a greyed one with the game's reason in its tooltip) and a timer; once the game takes your choice, the row goes under a thin line, the same without its buttons, its timer running while the roll goes on. A bind-on-pickup item asks the game's own question, and stays on top until you confirm. A row that has just moved takes no click for half a second. Closing the window while a roll waits asks first: untouched, it ends as a pass. Going back to the game's frames takes a reload, which a dialog offers.
 - **Roll looks**: the Loot Rolls window and the panel beside the game's roll frames each draw with a named look, the same one or two, shared by every profile (*Loot Rolls Window Look* and *Roll Panel Look*, each with *Edit*). A look's window has four tabs and samples of both: *Window*, its background (the game's, a colour of its own, or none) and border (the game's, a line, a soft edge, or none), whether it moves with the mouse or only in Edit Mode, its scale, newest rows at the top or the bottom with the gap between them, and the timer as a bar or seconds, in its own colour or from green to red; *Panel*, its background and border, its side (left, right, or where there is room), its offset, and the scale of the game's roll frames while they are moved; *Texts*, the item's, the names', the rolls', how the roll stands and whether to need, each with its size, colour, style and plate; *Lines*, whether to show the advice and a raid's squares, and from how many players a group gets a raid's short lines.
+
+![The roll look window on its Window tab: a sample Loot Rolls window, and look-alikes of the game's roll frame with their panels, a group's and a raid's](screenshots/roll-look-window.png)
+
 - **Whether to need:** with [Forever Leveling BiS](https://www.curseforge.com/wow/addons/forever-leveling-bis) (WoW Forever) or [Pawn](https://www.curseforge.com/wow/addons/pawn) installed, each row of the Loot Rolls window says whether the item is an upgrade: *Main spec: +12.3 (Forever Leveling BiS)*, the gain its own tooltip shows for your main spec, or *Upgrade: +15% (Pawn: <scale>)*, the best of the scales Pawn shows, in green, and in grey when it is not one. With both, Forever Leveling BiS's; with neither, no line: Lootoman does not judge gear itself. With neither, the options suggest Forever Leveling BiS, with the address to copy.
 
-![The Loot Rolls window: a roll still going, two won and one all passed, each with everyone's choices beside it](screenshots/loot-rolls-window.png)
+![The Loot Rolls window: a roll still going and two won, each with everyone's choices and rolls under it](screenshots/loot-rolls-window.png)
 
 - **Roll History** (*Keep the Roll History*, on by default; `/ltm rolls`, the button on its row, or the minimap menu): the rolls are kept by group, from joining to leaving (the newest 30 groups and 400 drops), and this window shows them: your groups newest first, each with its day, places and counts; the chosen group's players with their needs, greeds, passes, wins and marks, and its drops in time order with their time, place, winner and choices. Click a player for everything they did in your groups, group by group, or find them by name in the search box. Filter the drops by quality or to marked needs, excuse a marked need with its *Exception* checkbox (in any group: the marks it caused later follow), and delete a group or the whole history.
 
@@ -95,7 +101,7 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 
 ### Options and profiles
 
-![The options page](screenshots/options.png)
+![The options page: the profile on top, then fast autoloot and junk with their options](screenshots/options.png)
 
 - One options page in the game's AddOns options, with no subpages: the profile on top, chosen from a menu like Edit Mode's layout menu (copy, rename, reset, delete, new profile, import, share); then a switch for fast autoloot, junk, the loot feed and gathering highlights, each with its options under it, and the loot rolls' options under their heading. What does not fit is in Lootoman's own windows: the look windows, the junk window, the ninja rules and the roll history. At the page's top right, *Show the Minimap Icon*, for this character.
 - **The minimap icon**, Lootoman's own picture (the game's AddOns list shows it too), opens the options on a click; a right click opens a menu: *Options*, *Loot Feed Look*, *Highlight Look* (WoW Forever), *Loot Rolls Look*, *Junk*, *Ninja Rules*, *Roll History* and *Bug Report*. An entry, or a command, of a feature that is off asks to turn it on, with a button to the options. Drag it round the minimap's edge (a square minimap too, when a minimap addon makes it square); it stays where you put it. The game's addon compartment has the same entry, also with the icon hidden.
@@ -103,7 +109,7 @@ Lootoman is a World of Warcraft addon for WoW Forever about loot: fast autoloot,
 - **Share** makes a text of the current profile to give to another character or player. Tick what goes into it: each feature's options, the loot feed's and the roll frames' positions, the looks the profile uses, and any of your looks of every kind. **Import** reads such a text, shows what it holds and takes what you tick, into a new profile or into the current one; texts from earlier versions are read too. When an imported look's name is taken, choose for each one: keep both, replace yours, or keep yours. Looks can also be shared and imported on their own, from their look menus.
 - Changes apply at once, without `/reload`.
 
-![The minimap icon and its menu: Options, Loot Feed Look, Junk, Ninja Rules, Roll History, Bug Report](screenshots/minimap.png)
+![The minimap icon and its menu: Options, Loot Feed Look, Highlight Look, Loot Rolls Look, Junk, Ninja Rules, Roll History, Bug Report](screenshots/minimap.png)
 
 ### Languages and clients
 
@@ -122,7 +128,7 @@ English and Russian. For WoW Forever; retail is paused for now, and its players 
 
 ### Bug reports
 
-![The bug report window](screenshots/bug-report.png)
+![The bug report window: where to send it, and the report with the options that differ from their defaults](screenshots/bug-report.png)
 
 *Bug Report* in the minimap icon's menu (or `/ltm report`) opens a window with the whole report, ready to copy: the versions, a self-test, this session's errors, the extended log and the options that differ from their defaults; it names neither your character nor your realm. Turn on *Extended Log* there, do what goes wrong, and come back. Lootoman keeps its own errors always, and never fills the chat with debug lines.
 
