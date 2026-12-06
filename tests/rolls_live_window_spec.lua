@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local UI = require("tests.mocks.UI")
 
 -- The live window, Loot Rolls, where the game has no loot history window of
@@ -253,7 +254,7 @@ describe("the live window", function()
 	it("closes as the loot rolls turn off", function()
 		Test.StartRoll(7, { name = "Mail Helm", link = HELM, quality = 2 })
 		choose(7, 0)
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		assert.is_false(LiveWindow.Frame():IsShown())
 	end)
 end)
@@ -275,35 +276,44 @@ describe("the live window's options", function()
 		return found
 	end
 
-	it("are on the options page, under the loot rolls' switch: the window, its background's opacity and its border under it", function()
+	it("are on the options page, under the loot rolls' heading: the window after your choice, under Roll In", function()
 		local found = page()
-		local window = found["Show the Loot Rolls Window"]
-		local opacity, border = found["Background Opacity"], found["Show the Border"]
-		assert.same({ window.index + 1, window.index + 2, "slider", 48, "checkbox", 48 },
-			{ opacity.index, border.index, opacity.item.kind, opacity.item.indent, border.item.kind, border.item.indent })
-		assert.equals(found["Hide the Game's Roll Frames"].index, border.index + 1)
-		-- Greyed while the window is off.
-		ns.Storage:Set("Rolls", "liveWindow", false)
-		assert.same({ "GameFontDisable", false }, { opacity.item.region.label.fontObject, border.item.region.enabled })
+		local window, rollIn = found["Open the Loot Rolls Window After Your Choice"], found["Roll In"]
+		assert.same({ 48, true }, { window.item.indent, window.index > rollIn.index })
+		-- Its background's opacity and its border are its look's now.
+		assert.is_nil(found["Background Opacity"])
+		assert.is_nil(found["Show the Border"])
 	end)
 
 	it("give the window its look at once: the border, and the background's opacity", function()
 		page()
+		local Looks = ns.Rolls.Looks
 		local frame = ns.Rolls.LiveWindow.Frame()
+		-- As 0.7 drew it: the game's background and frame.
 		assert.same({ true, 1, { "TOPLEFT", 6, -20 } }, { frame.NineSlice:IsShown(), frame.Bg:GetAlpha(), frame.Bg.points[1] })
-		ns.Storage:Set("Rolls", "windowOpacity", 40)
+		Looks.Set("Default", "window.box", "opacity", 40)
 		assert.equals(0.4, frame.Bg:GetAlpha())
-		ns.Storage:Set("Rolls", "windowBorder", false)
+		Looks.Set("Default", "window.box", "border", "none")
 		assert.same({ false, frame, 0.4 }, { frame.NineSlice:IsShown(), frame.Bg.allPoints, frame.Bg:GetAlpha() })
-		ns.Storage:Set("Rolls", "windowBorder", true)
+		Looks.Set("Default", "window.box", "border", "game")
 		assert.same({ true, { "BOTTOMRIGHT", -2, 2 } }, { frame.NineSlice:IsShown(), frame.Bg.points[2] })
+		-- A colour of its own instead of the game's background; a line round it.
+		Looks.Set("Default", "window.box", "fill", "color")
+		Looks.Set("Default", "window.box", "border", "line")
+		assert.same({ false, true, true }, { frame.Bg.shown, frame.lookBox.plain.shown, frame.lookBox.lines[1].shown })
+		-- Its scale.
+		Looks.Set("Default", "window.place", "scale", 150)
+		assert.equals(1.5, frame:GetScale())
+		-- Another look for the window: the profile's choice.
+		ns.Rolls.Looks.store:Create("Bright")
+		ns.Rolls.Looks.store:Use("Bright", "windowLook")
+		assert.same({ 1, true, 1 }, { frame.Bg:GetAlpha(), frame.NineSlice:IsShown(), frame:GetScale() })
 		-- At the next login too.
-		ns.Storage:Set("Rolls", "windowOpacity", 0)
-		ns.Storage:Set("Rolls", "windowBorder", false)
+		Looks.Set("Bright", "window.box", "opacity", 0)
 		local saved = ns.Compat.Test.state.saved.LootomanDB
 		ns = Loader.LoadAddon({ gameType = "camelot" })
 		Loader.Start(ns, { LootomanDB = saved })
 		frame = ns.Rolls.LiveWindow.Frame()
-		assert.same({ 0, false }, { frame.Bg:GetAlpha(), frame.NineSlice:IsShown() })
+		assert.same({ 0, true }, { frame.Bg:GetAlpha(), frame.NineSlice:IsShown() })
 	end)
 end)

@@ -53,6 +53,11 @@ function Suspicious.Menu(owner, player, view)
 	if not Storage:Get("Rolls", "ninja") or not view or not Need.IsNeed(player.state) or not (player.mark or player.excused) then
 		return
 	end
+	-- An exception is kept in the roll history: without it, there is none to
+	-- make (the demo keeps its own).
+	if not view.demo and not view.history and not Storage:Get("Rolls", "history") then
+		return
+	end
 	MenuUtil.CreateContextMenu(owner, function(_, root)
 		if player.excused then
 			root:CreateButton(L["Undo the Exception"], function()
@@ -206,7 +211,7 @@ end
 
 -- After leaving a group: its marked needs, if there are any, now or after the fight.
 function Suspicious.GroupLeft(group)
-	if not Storage:Get("Rolls", "ninja") or not Storage:Get("Rolls", "summary") then
+	if not Storage:Get("Rolls", "ninja") or not Storage:Get("Rolls", "summary") or not Storage:Get("Rolls", "history") then
 		return
 	end
 	local function source()

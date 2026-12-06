@@ -9,15 +9,16 @@ describe("loot feed looks", function()
 		Loader.Start(ns)
 		Looks, Storage = ns.Feed.Looks, ns.Storage
 		sent = {}
-		ns.Bus:On("FeedLookChanged", sent, function(_, name, key)
+		ns.Bus:On("LookChanged", sent, function(_, kind, name, key)
 			sent[#sent + 1] = name .. ":" .. tostring(key)
+			assert.equals("feed", kind)
 		end)
 	end)
 
 	it("always have Default, with the Large design, which every profile uses at first", function()
 		assert.same({ "Default" }, Looks.List())
 		assert.same({ "Default", "rows" }, { Looks.Current(), Looks.View("Default") })
-		assert.same({ schema = 1, base = "large" }, Storage:GetGlobalSection("feedLooks").Default)
+		assert.same({ schema = 2, base = "large" }, Storage:GetGlobalSection("feedLooks").Default)
 		assert.equals("Default", ns.L["Default"] and Looks.DisplayName("Default"))
 	end)
 
@@ -25,12 +26,14 @@ describe("loot feed looks", function()
 		assert.equals("Raid", Looks.Create("Raid"))
 		Looks.Create("auction")
 		assert.same({ "Default", "auction", "Raid" }, Looks.List())
-		assert.same({ schema = 1, base = "large" }, Looks.Get("Raid"))
+		assert.same({ schema = 2, base = "large" }, Looks.Get("Raid"))
+		-- The background behind the rows is its design's: off, black at half
+		-- opacity when on, fading out past the rows.
+		assert.same({ fill = "none", color = "000000", opacity = 50, border = "soft", borderColor = "ffffff", borderWidth = 1,
+			borderOpacity = 50 }, ns.Feed.Design.Current(Looks.Get("Raid")).parts.background)
 		-- The low-space warning: only the general bags' threshold, and today's "3+2".
-		assert.same({ false, 50, true }, { Looks.Value("Raid", "background"), Looks.Value("Raid", "backgroundOpacity"),
-			Looks.Value("Raid", "backgroundFade") })
-		assert.same({ 5, true, false, 50, 3, false, false, 5, "{general}+{reagent|1eff00}" }, { Looks.Value("Raid", "maxRows"),
-			Looks.Value("Raid", "xp"), Looks.Value("Raid", "keepPets"), Looks.Value("Raid", "backgroundOpacity"),
+		assert.same({ 5, true, false, 3, false, false, 5, "{general}+{reagent|1eff00}" }, { Looks.Value("Raid", "maxRows"),
+			Looks.Value("Raid", "xp"), Looks.Value("Raid", "keepPets"),
 			Looks.Value("Raid", "warnGeneralAt"), Looks.Value("Raid", "warnReagent"), Looks.Value("Raid", "warnTotal"),
 			Looks.Value("Raid", "warnTotalAt"), Looks.Value("Raid", "slotsText") })
 		-- The template is any text up to 80 characters, not bytes: Cyrillic
@@ -83,20 +86,23 @@ describe("loot feed looks", function()
 
 	it("start their design afresh, and their direction from the view's, when the view changes", function()
 		Looks.Create("Strip")
-		Looks.SetDesign("Strip", "name", "fontSize", 15)
+		Looks.SetDesign("Strip", "name", "size", 15)
+		Looks.SetDesign("Strip", "background", "fill", "color")
 		Looks.Set("Strip", "direction", "down")
 		Looks.Set("Strip", "maxRows", 9)
 		sent = {}
 		Looks.SetView("Strip", "icons")
-		assert.same({ schema = 1, base = "icons", values = { maxRows = 9 } }, Looks.Get("Strip"))
+		-- The background is the whole feed's: it stays.
+		assert.same({ schema = 2, base = "icons", changes = { background = { fill = "color" } }, values = { maxRows = 9 } },
+			Looks.Get("Strip"))
 		assert.same({ "Strip:nil" }, sent)
 		Looks.SetView("Strip", "rows")
 		assert.same({ "rows", "up" }, { Looks.View("Strip"), Looks.Value("Strip", "direction") })
 	end)
 
 	it("change their design through Design, and say so", function()
-		assert.equals(15, Looks.SetDesign("Default", "name", "fontSize", 15))
-		assert.same({ name = { fontSize = 15 } }, Looks.Get("Default").changes)
+		assert.equals(15, Looks.SetDesign("Default", "name", "size", 15))
+		assert.same({ name = { size = 15 } }, Looks.Get("Default").changes)
 		assert.same({ "Default:nil" }, sent)
 		assert.has_error(function() Looks.SetDesign("Default", "name", "align", "MIDDLE") end)
 	end)
@@ -123,20 +129,26 @@ describe("loot feed looks", function()
 		Looks.Create("Strip")
 		Looks.SetView("Strip", "icons")
 		Looks.Set("Strip", "maxRows", 10)
-		Looks.SetDesign("Strip", "amount", "fontSize", 15)
+		Looks.SetDesign("Strip", "amount", "size", 15)
 		assert.equals("Copy", Looks.Copy("Strip", "Copy"))
 		assert.same(Looks.Get("Strip"), Looks.Get("Copy"))
 		assert.are_not.equal(Looks.Get("Strip"), Looks.Get("Copy"))
 		Looks.Reset("Copy")
-		assert.same({ schema = 1, base = "icons" }, Looks.Get("Copy"))
+		assert.same({ schema = 2, base = "icons" }, Looks.Get("Copy"))
 	end)
 
 	it("are cleaned for a profile text: their design and only the settings they may hold", function()
-		local look = Looks.Clean({ schema = 1, base = "icons", changes = { amount = { fontSize = 15 } },
+		local look = Looks.Clean({ schema = 2, base = "icons", changes = { amount = { size = 15 } },
 			values = { direction = "left", maxRows = 40, xp = false, nothing = 1 } })
-		assert.same({ schema = 1, base = "icons", changes = { amount = { fontSize = 15 } }, values = { direction = "left", xp = false } }, look)
+		assert.same({ schema = 2, base = "icons", changes = { amount = { size = 15 } }, values = { direction = "left", xp = false } }, look)
 		-- A rows look cannot fill sideways.
-		assert.same({ schema = 1, base = "large" }, Looks.Clean({ schema = 1, base = "large", values = { direction = "left" } }))
+		assert.same({ schema = 2, base = "large" }, Looks.Clean({ schema = 2, base = "large", values = { direction = "left" } }))
+		-- A look of 0.5.9 to 0.7 takes the shared parts, as the saved data does:
+		-- its texts' keys, and its background as a part of its design.
+		assert.same({ schema = 2, base = "icons", changes = { amount = { size = 15, plate = true },
+			background = { fill = "color", opacity = 30, border = "none" } }, values = { xp = false } },
+			Looks.Clean({ schema = 1, base = "icons", changes = { amount = { fontSize = 15, background = true } },
+				values = { xp = false, background = true, backgroundOpacity = 30, backgroundFade = false, backgroundColor = "000000" } }))
 		assert.same({ nil, "newer" }, { Looks.Clean({ schema = 9, base = "large" }) })
 		Looks.Put("Imported", look)
 		assert.same({ "Default", "Imported" }, Looks.List())

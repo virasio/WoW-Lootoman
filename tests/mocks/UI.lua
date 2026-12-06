@@ -108,7 +108,16 @@ function methods:SetResizable(resizable) self.resizable = resizable end
 function methods:SetClipsChildren(clips) self.clipsChildren = clips end
 function methods:SetResizeBounds(...) self.resizeBounds = { ... } end
 function methods:StartSizing(point, fromMouse) self.sizing, self.sizingFromMouse = point, fromMouse end
-function methods:StopMovingOrSizing() self.sizing = nil end
+function methods:StopMovingOrSizing() self.sizing, self.moving = nil, nil end
+function methods:StartMoving() self.moving = true end
+function methods:RegisterForDrag(...) self.dragButtons = { ... } end
+-- A frame's centre, in its own scale: where a test put it (frame.center), as
+-- the client knows it after a drag.
+function methods:GetCenter()
+	if self.center then
+		return self.center[1], self.center[2]
+	end
+end
 function methods:SetAttribute(name, value)
 	if not blocked(self, "SetAttribute") then
 		self.attributes = self.attributes or {}
@@ -155,15 +164,30 @@ function methods:SetColorTexture(r, g, b, a) self.colorTexture, self.texture = {
 -- About 7 pixels a letter (not a byte: "×" is two bytes in UTF-8); an atlas
 -- in the text (a coin) is one letter.
 function methods:GetUnboundedStringWidth()
+	-- A secret text's size is secret too, as the client gives it.
+	if type(self.text) == "table" and self.text.secret then
+		return { secret = true }
+	end
 	return select(2, (self.text or ""):gsub("|A[^|]*|a", "M"):gsub("[^\128-\191]", "")) * 7
 end
 -- A text without a width of its own is as wide as its letters.
 function methods:GetStringWidth() return self:GetUnboundedStringWidth() end
 -- A text wraps every 520 pixels, 14 pixels a line.
-function methods:GetStringHeight() return 14 * math.max(1, math.ceil(self:GetUnboundedStringWidth() / 520)) end
+function methods:GetStringHeight()
+	local width = self:GetUnboundedStringWidth()
+	if type(width) == "table" then
+		return width
+	end
+	return 14 * math.max(1, math.ceil(width / 520))
+end
 function methods:SetGradient(orientation, from, to) self.gradient = { orientation, from, to } end
 function methods:GetText() return self.text end
 function methods:SetTextColor(r, g, b) self.color = { r, g, b } end
+-- Before any SetTextColor, its font object's colour: white here.
+function methods:GetTextColor()
+	local color = self.color or { 1, 1, 1 }
+	return color[1], color[2], color[3], 1
+end
 function methods:SetJustifyH(justify) self.justify = justify end
 function methods:SetTexture(texture) self.texture, self.colorTexture = texture, nil end
 function methods:SetAtlas(atlas) self.atlas = atlas end
@@ -179,6 +203,7 @@ function methods:SetEnabled(enabled) self.enabled = enabled end
 -- A status bar's range and value.
 function methods:SetMinMaxValues(low, high) self.range = { low, high } end
 function methods:SetValue(value) self.value = value end
+function methods:SetStatusBarColor(r, g, b) self.statusBarColor = { r, g, b } end
 function methods:GetValue() return self.value end
 -- A panel template's title (DefaultPanelFlatTemplate's SetTitle).
 function methods:SetTitle(text) self.title = text end
@@ -334,6 +359,10 @@ function UI.Install()
 			frame.Bg = UI.NewFake(frame)
 			frame.Bg:SetPoint("TOPLEFT", 6, -20)
 			frame.Bg:SetPoint("BOTTOMRIGHT", -2, 2)
+		elseif template == "NineSlicePanelTemplate" then
+			-- NineSliceCodeTemplate: its parent's rect, above its content.
+			frame:SetAllPoints(parent)
+			frame.level = 500
 		elseif template == "ColorSwatchTemplate" then
 			-- ColorSwatchMixin.
 			function frame:SetColorRGB(r, g, b) self.color = { r, g, b } end
@@ -425,6 +454,26 @@ function UI.Install()
 			hook(frame, button, down)
 		end
 	end
+	-- NineSliceUtil.ApplyLayoutByName: the layout's pieces as textures under
+	-- their keys, as NineSliceUtil.ApplyLayout makes them; a layout the game
+	-- does not have is an error there too (NineSliceLayouts[name] is nil).
+	local layouts = {
+		ButtonFrameTemplateNoPortrait = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+			"TopEdge", "BottomEdge", "LeftEdge", "RightEdge" },
+		TooltipDefaultLayout = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner",
+			"TopEdge", "BottomEdge", "LeftEdge", "RightEdge", "Center" },
+	}
+	rawset(_G, "NineSliceUtil", {
+		ApplyLayoutByName = function(container, name)
+			local pieces = assert(layouts[name], "no NineSlice layout " .. tostring(name))
+			container.layoutName = name
+			for _, piece in ipairs(pieces) do
+				local texture = rawget(container, piece) or container:CreateTexture()
+				rawset(container, piece, texture)
+				texture:Show()
+			end
+		end,
+	})
 	rawset(_G, "TEXTURE_ITEM_QUEST_BANG", "Interface\\ContainerFrame\\UI-Icon-QuestBang")
 	rawset(_G, "TEXTURE_ITEM_QUEST_BORDER", "Interface\\ContainerFrame\\UI-Icon-QuestBorder")
 	-- A tooltip's title goes first among its lines (a menu's tooltip gives a plain list).

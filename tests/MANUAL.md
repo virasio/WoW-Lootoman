@@ -6,35 +6,37 @@ What the unit tests cannot cover: checks in the game, grouped by feature. Togeth
 - The branch under test checked out into `Interface/AddOns/Lootoman`. After TOC changes (files added or removed), restart the client; `/reload` is enough otherwise. The demos (`/ltm demo`, which lists them) exist only in this version from the repository, not in a released one.
 - BugSack and BugGrabber on. After each section, open BugSack (`/bugsack`): no Lootoman errors and no `ADDON_ACTION_BLOCKED` or `ADDON_ACTION_FORBIDDEN` for Lootoman.
 - The taint log on: `/console taintLog 1`, then `/reload`.
-- A character with some gray items and some items above gray in the bags, a few free general slots, and gold to buy a few cheap items. A reagent bag on retail; a herb bag on WoW Forever.
+- On WoW Forever, a character with some gray items and some items above gray in the bags, a few free general slots, gold to buy a few cheap items, and a herb bag.
 - At the end, `/reload` or log out, so the SavedVariables, BugGrabber's errors and `Logs/taint.log` are written; the game overwrites the log at the next start. Turn the taint log off with `/console taintLog 0` when done.
 
 ## Clients and start
 
-The PTR and WoW Forever load the same addon folder through their own `Interface/AddOns/Lootoman` link.
+Lootoman declares WoW Forever alone.
 
-- [ ] **Loads everywhere.** Start retail, the PTR and WoW Forever in turn. *Expected:* Lootoman is in the AddOns list of each, not marked out of date, and loads without errors.
-- [ ] **Self-test on retail.** `/ltm debug selftest`, then the full report in *Bug Report* (the minimap icon's menu).
+- [ ] **Loads.** Start WoW Forever. *Expected:* Lootoman is in the AddOns list, not marked out of date, and loads without errors.
+- [ ] **Self-test.** `/ltm debug selftest`, then the full report in *Bug Report* (the minimap icon's menu).
   - *Expected:* in the chat only `All checks passed.` and where the full report is; in the report, every check `OK` (`Encode` included).
-  - `Client …, interface …` with one of the TOC's `## Interface` numbers.
-  - `Saved data: schema 4`.
-  - `Game Standard, family Mainline, project 1; data set: Mainline; locale: …`.
-  - A `Bags:` line with every equipped bag (a profession bag shows its family, the reagent bag as `reagent 5`).
-  - `Auctionator:` `working`, or `not installed`.
+  - `Client …, interface 16001`.
+  - `Saved data: schema 7`.
+  - `Game Camelot` (or `Forever`, if the client renamed it), its own project number, `data set: Forever; locale: …`.
+  - A `Bags:` line with every equipped bag (a profession bag shows its family; a herb bag in the reagent slot as `reagent 5 (…, family 32)`).
+  - `Auctionator:` and `TSM:`, each `working` or `not installed`.
   - `Loot feed chat formats: 20 of 20`.
   - A `Junk:` line, and `Last sale: none this session`; in the report, `Profile Default` (or `not Default`), never the character's name.
-  - A `Module …: on` line for AutoLoot, LootFeed and Junk.
+  - A `Module …: on` line for AutoLoot, LootFeed, Junk, Highlights and Rolls.
   - `Compat: … of … functions have what they need`, with no `missing:`; note what `not on this client:` lists.
   - `Edit Mode: LibEditMode …; dialog found, reset button found, hooked yes`.
   - `All checks passed.`, then `After: OK`.
-- [ ] **Self-test on WoW Forever.** `/ltm debug selftest`. *Expected:* as on retail, but `Game Camelot` (or `Forever`, if the client renamed it), its own project number and `data set: Forever`; a herb bag in the reagent slot shows as `reagent 5 (…, family 32)`.
 - [ ] **Commands.** `/ltm` and `/lootoman` open the options; `/ltm help` lists `/ltm` or `/lootoman`, `/ltm feed`, `/ltm junk`, `/ltm report` and `/ltm help`, nothing of debug. `/ltm report` opens the bug report window. `/ltm feed` opens the loot feed's look window; `/ltm junk` the junk window (to sell at a merchant, to throw away elsewhere). *Expected:* `/ltm design`, `/ltm toss`, `/ltm sales`, `/ltm selftest` and `/ltm bars` are unknown commands and show the list. `/ltm debug` says to use `/ltm debug help`, which lists `bags`, `help`, `junk`, `log`, `loot`, `selftest` and, on WoW Forever, `target`, in English.
 - A saved-data upgrade that fails can't be checked in game without breaking saved data on purpose; the unit tests cover it (the data is kept as it was, the session runs on defaults, a chat message says so).
-- [ ] **Smoke test on the PTR and WoW Forever.** Loot with fast autoloot, watch the feed, open the junk window, sell junk at a merchant.
 - [ ] **Saved data with bars.** Log in with saved variables of 0.3 or 0.3.5 that have a bar set and the free-slot bar set up.
   - *Expected:* no errors; no bar frames in Edit Mode and no bar pages in the options.
   - After `/reload`, the saved variables still hold `barSets` and the bars' settings.
 - [ ] **Saved data of 0.3.5's feed.** Saved variables of 0.3.5 with a feed of 1 or 2 rows, and with *Owned count* off on the loot feed's options page or the owned count's *Shown* off in the designer. *Expected:* the feed shows 3 rows; the owned count stays hidden, now with *Shown* unticked on the owned count of the look that profile uses.
+- [ ] **Saved data of 0.7.** Before updating, note on 0.7: each feed look (a background with and without its fade, a row border, a text with a background), the Loot Rolls window's *Background Opacity* and *Show the Border*, *Track Loot Rolls* and *Hide the Game's Roll Frames* in each profile, and the highlights' *Above the Object* settings, in two or three profiles. Then update.
+  - *Expected:* no errors; every feed look looks as before; the Loot Rolls window as before, in a roll look named after the profile (*Default Profile* for Default) where it was not the default; a profile with *Track Loot Rolls* off has every loot rolls option off; one with *Hide the Game's Roll Frames* on rolls in the Loot Rolls window.
+  - The sparkles and the label over an object as before, in a highlight look named after the first profile that had them, profiles with the same settings sharing it.
+  - The Loot Rolls window opens where 0.7 kept it, now as its place in the Edit Mode layout in use.
 - [ ] **Saved data of 0.4.** Log in with saved variables of 0.4: two profiles on the same layout with the same feed settings, one on the same layout with other settings, a layout no profile uses, and junk set to sell on opening with click and Shift-click swapped.
   - *Expected:* no errors; each profile's feed looks and behaves as before (rows, direction, owned count, kept items, warnings).
   - The look menu lists a look named after each layout, "Layout (Profile)" for the profile whose settings differ, and the unused layout as a look of its own.
@@ -48,8 +50,8 @@ The PTR and WoW Forever load the same addon folder through their own `Interface/
     - *Enable Fast Autoloot*, a small white hint under it («When enabled, the loot window stays hidden…»), lined up with the switch's label, then its bind-on-pickup option (greyed out while autoloot is off);
     - *Enable Junk Management*, with *Edit the Junk List* right under it (without QuestieDB, a frame with the QuestieDB suggestion and its button above it), then *Loot Window Button*, *Style* under it (greyed out while the button is *Never*), *Bag Window Button*, *At Merchants* and the *Suggestions*, all greyed out while junk is off;
     - *Show the Loot Feed*, with *Feed Look* under it and *Edit* beside it (both greyed out while the feed is off);
-    - on WoW Forever, *Highlight Lootable Objects* with *Quest Objects*, *Herbs*, *Chests*, *Ore* and *Only What You Can Gather*;
-    - *Track Loot Rolls*, with what is under it (the loot rolls' checks below).
+    - *Highlight Lootable Objects* with *Highlight Look* and *Edit* right under it, then *Quest Objects*, *Herbs*, *Chests*, *Ore* and *Only What You Can Gather*;
+    - the heading *Loot Rolls*, with what is under it (the loot rolls' checks below).
   - Every title on the page is capitalized as the game's own are (short words such as *when*, *at*, *the* lowercase); the dropdowns' choices, the tooltips and the Russian texts stay as they were.
   - Every dropdown but the profile's looks like the ones in Edit Mode dialogs, all of one size and lined up with the profile's; the profile's keeps the options panel's own style.
   - There are no subpages under Lootoman.
@@ -59,8 +61,8 @@ The PTR and WoW Forever load the same addon folder through their own `Interface/
 - [ ] **Profile menu.** New profile, and for a profile: copy, rename, reset, delete. *Expected:* the character switches as each tooltip says; Default cannot be renamed or deleted.
 - [ ] **Two characters.** Give two characters different profiles. *Expected:* each keeps its own after relog.
 - [ ] **Share.** *Share* in the profile menu; untick some parts.
-  - *Expected:* the parts are *Fast autoloot options*, *Loot feed options* (with *Position* and *Use look …* under it) and *Junk options*, then the feed looks (*options*, not *settings*).
-  - The position and the look are ticked only while *Loot feed options* is.
+  - *Expected:* the parts are *Fast autoloot options*, *Junk options* (with *Junk List*), *Gathering highlights options* (with *Use look …*), *Loot feed options* (with *Position* and *Use look …* under it), *Loot roll frames options* (with *Position*) and *Loot rolls options* (with *Use look … for the Roll Panel* and *Use look … for the Loot Rolls window*), then the loot feed looks, the roll looks and the highlight looks (*options*, not *settings*); the looks the profile uses are ticked.
+  - The parts under a module's options are ticked only while its options are, and a *Use look* only while its look is.
   - The text changes with the ticks and can be copied.
 - [ ] **Import into a new profile.** On another character, *Import*, paste, untick some parts. *Expected:* a new profile with the ticked parts only, and the character uses it.
 - [ ] **Import into the current profile.** Tick *Put the parts into the current profile instead*. *Expected:* a confirmation, then only the ticked parts change.
@@ -68,12 +70,14 @@ The PTR and WoW Forever load the same addon folder through their own `Interface/
   - keep both adds the look under a free name, and the imported profile uses it;
   - replace overwrites yours;
   - keep mine leaves yours, and the imported profile uses it.
+- [ ] **A text of 0.7.** Import a profile text that 0.7 made with the Loot Rolls window's opacity and border changed and the highlights' label settings changed. *Expected:* it reads; a roll look and a highlight look named *Default* come with it, offered as both, replace or keep mine like any look; the imported profile uses them; the window and the label look as they did in 0.7.
+- [ ] **Every kind of look.** Share a profile using a feed look, two roll looks (one for the window, one for the panel) and a highlight look of its own, and import it on another character. *Expected:* each look comes in and each is used where it was.
 - [ ] **A text of 0.4.** Import a profile text that 0.4 made with its layout, feed settings and junk settings. *Expected:* it reads; its feed settings and layout come in as a look that the profile uses; junk sells as it did (on opening, or with the clicks swapped).
 - [ ] **A text of 0.3.5 with bars.** Import a profile text that 0.3.5 made with a bar set in it. *Expected:* it reads; its loot feed and junk parts come in; the bar parts are left out and counted.
-- [ ] **Looks alone.** Share and import looks from the look menu, and *Share* in a look's window (that look ticked).
+- [ ] **Looks alone.** Share and import looks from each look menu (the feed's, the roll looks', the highlight looks'), and *Share* in a look's window (that look ticked).
 - [ ] **Bad texts.** Import random text, a cut text and an empty field. *Expected:* a message, nothing imported.
 - [ ] **Closing the options and Escape.**
-  - Open a look's window, the junk list, and the Share and Import windows, and close each with Escape.
+  - Open each look window (the feed's, the roll looks', the highlight looks'), the junk list, and the Share and Import windows, and close each with Escape.
   - Close the options with the *Close* button, with the X and with Escape, after visiting Lootoman's page, using the profile menu, the look menu, the search box and the Keybindings page.
   - Press Escape in the world, also while casting.
   - *Expected:* each window closes on Escape, the game menu opens as usual, and there is no `ADDON_ACTION_FORBIDDEN` (`SpellStopCasting`); if it comes back, keep the taint log.
@@ -94,8 +98,7 @@ The game's *Auto Loot* option on, Lootoman's fast autoloot on.
   - The same with a stack of 18 of 20 herbs: looting 1–2 more needs no free slot, 3 or more do.
 - [ ] **Profession bag first.** One free general slot and one free slot in a herb bag; loot herbs together with an item that is not a herb.
   - *Expected:* both are looted, the herbs go into the herb bag, and there is no "Inventory is full" error.
-  - The same with crafting reagents and a free slot in the reagent bag.
-- [ ] **Herb bag in the reagent slot.** On WoW Forever, a herb bag in the reagent bag's slot and the general bags full; loot herbs together with cloth or ore. *Expected:* the herbs go into that bag; the cloth or ore stays in the loot window, and there is no "Inventory is full" error.
+- [ ] **Herb bag in the reagent slot.** A herb bag in the reagent bag's slot and the general bags full; loot herbs together with cloth or ore. *Expected:* the herbs go into that bag; the cloth or ore stays in the loot window, and there is no "Inventory is full" error.
 - [ ] **Large pull.** Area loot of many corpses at once (a dungeon pull). *Expected:* no disconnect, nothing left behind that fits.
 - [ ] **In combat.** Loot in combat in the open world and in a dungeon. *Expected:* no errors.
 - [ ] **Bind on pickup.**
@@ -137,7 +140,7 @@ The Default look and default options unless a check says otherwise.
   - The same at a mailbox, at a bank and in a trade with another player.
 - [ ] **Settings.** On the look window's tabs, change each:
   - *Content*: what the feed shows, minimum quality, junk in one row;
-  - *Appearance*: fill direction, number of rows (3 to 20), gap between rows (or icons), glow for rare items, the background with its colour, opacity and fade;
+  - *Appearance*: fill direction, number of rows (3 to 20), gap between rows (or icons), glow for rare items, the background behind the rows (*Background*, its colour and opacity, *Border*);
   - *Timings*: delay between rows, time on screen, fade-out time.
 
   *Expected:* the feed changes at once, also after `/reload`. A full feed fades its oldest rows out. With a look of rows, *Fill direction* offers only *Bottom to top* and *Top to bottom*.
@@ -146,11 +149,11 @@ The Default look and default options unless a check says otherwise.
   - "Money" with the sum in coins; "Experience" with "+12,345"; "Reputation with …" with its signed amount.
   - The rows wait while the pointer is over them; clicks and the mouse wheel reach the game world, but on a row of gear in the bags and, while Shift is held, on any item row.
 - [ ] **Edit Mode.** Open Edit Mode.
-  - *Expected:* the loot feed is listed as *Loot Feed* with sample rows, drawn as the feed draws them: only the look's own background behind them, no dark box of Lootoman's (Edit Mode's own highlight marks the feed). The first place is a stuck quest item with the quest mark and "+1", and after it come an item, a rare item, money, a currency, reputation and experience, as many as the rows allow.
+  - *Expected:* the loot feed is listed as *Loot Feed* with sample rows, drawn as the feed draws them: only the look's own background behind them, no dark box of Lootoman's (Edit Mode's own highlight marks the feed). The blue and yellow selection covers the whole background, its line or the game's edge included, and a soft edge as far as it fades, not only the rows inside it. The first place is a stuck quest item with the quest mark and "+1", and after it come an item, a rare item, money, a currency, reputation and experience, as many as the rows allow.
   - It can be moved, and keeps its position per Edit Mode layout and across `/reload`.
   - Clicking it opens the look's window, not a small dialog; it stays picked and can still be dragged. Then pick or drag another frame, Blizzard's and another addon's: the window closes and that frame's own dialog shows. With the window opened with *Edit* on another look than the profile's, a click on the feed keeps the window and that look. Other frames, Blizzard's and other addons', keep their dialogs. Leaving Edit Mode closes the window it opened; a window opened with *Edit* stays.
-- [ ] **Looks from 0.5.8.** Before updating, a look with *Size* 14 and one with a background (opacity 60 %). *Expected:* after the update both look as before: the first as big (its row height and texts larger in the *Layout* tab), the second with *Background* ticked at 60 %.
-- [ ] **Look.** The Default look. *Expected:* a big icon with its quality border, a glow on rare and better items, no owned count, no background (*Background* is off until ticked).
+- [ ] **Looks from 0.5.8.** Before updating, a look with *Size* 14 and one with a background (opacity 60 %). *Expected:* after the update both look as before: the first as big (its row height and texts larger in the *Layout* tab), the second with *Background* *Own Color* at 60 %.
+- [ ] **Look.** The Default look. *Expected:* a big icon with its quality border, a glow on rare and better items, no owned count, no background (*Background* is *None* until chosen).
 
 ### Feed looks and their window
 
@@ -172,23 +175,23 @@ The Default look and default options unless a check says otherwise.
   - *Expected:* the samples are drawn larger, centred while they fit and from the top left corner when they do not, cut at the area's edge (icons never wrap to a second line); parts are chosen and dragged as before, and a drag moves a part as far on screen as the pointer goes.
   - The maximize button widens the samples over the whole window, the tabs and their panel hidden; clicking again brings them back.
   - Close and reopen the window: the zoom, the width, the window's size and the backdrop are as you left them; after `/reload`, back to 100 %, narrow and dark.
-- [ ] **Text style.** On the *Layout* tab, for the name, the amount and the owned count, each *Text Style* after *Text Size*: *None*, *Shadow*, *Outline*, *Thick outline*.
-  - *Expected:* only that text follows, in the feed and in the samples, at once and after `/reload` (the stuck row's waiting count follows the owned count's); *None* (the default) changes nothing. *Appearance* has no *Text Style* and no *Size*.
+- [ ] **Texts.** On the *Layout* tab, for the name, the amount and the owned count: *Text Size*; *Text Color*, *The Game's Colors* (the default: the item's quality colour for the name) and *Own Color* with its swatch; each *Text Style* (*None*, *Shadow*, *Outline*, *Thick outline*); *Plate* with its swatch and *Opacity* under it.
+  - *Expected:* only that text follows, in the feed and in the samples, at once and after `/reload` (the stuck row's waiting count follows the owned count's); *None* and *The Game's Colors* (the defaults) change nothing; the swatch and *Opacity* are greyed until *Own Color* or *Plate* is chosen; the plate is a strip close around the text, as wide as the text, whatever its length. *Appearance* has no *Text Style* and no *Size*.
 - [ ] **Layout tab.** Choose each part (Row, Icon, Name, Amount, Owned count) by clicking it and from the *Part* list, and click a row's free space and the space between rows.
   - *Expected:* the *Layout* tab comes up; the clicked part, or the row, is chosen; a thin gold frame marks it (a text shows the most room it may take), and shows on this tab only. With a look of icons, click the amount on the icon: the amount is chosen, not the icon.
-  - The first line sits clear of the tab's top edge: *Part* and, for a part but the row, *Shown* to its right with its checkbox first; a divider under it.
+  - The first line sits clear of the tab's top edge: *Part* and, for a part but the row, *Shown* to its right with its checkbox first; a divider under it. Make the window low: the controls under the divider scroll, the first line and the divider stay, nothing reaches past the window's edge; another part starts at the top of its list.
   - With *Shown* unticked, no other control shows.
 - [ ] **Editing.** Drag parts; change every control by slider and by typing a number (also out of range); tick and untick *Shown*.
   - *Expected:* parts stay inside the row; the feed follows at once and after `/reload`.
   - The owned count also has *Counts*: *Bags and bank* or *Bags only*.
-- [ ] **Backgrounds.** For the row, the amount and the owned count: tick *With Background*, click the colour swatch beside it, pick a colour, then *Cancel*; pick again and *OK*; change *Opacity* under it.
-  - *Expected:* the swatch and *Opacity* are greyed out and do nothing until *With Background* is ticked; the default colour is black.
+- [ ] **Row background.** The *Row* part: *Background* *None*, *The Game's* (the game's dark tooltip fill) and *Own Color*; with *Own Color*, click the swatch, pick a colour, then *Cancel*; pick again and *OK*; change *Opacity* under it.
+  - *Expected:* the swatch is greyed until *Own Color*, *Opacity* until a background is chosen; the default colour is black.
   - The feed follows each colour as it is picked; *Cancel* puts the old one back.
   - The row's background lies behind the whole row, under its icon and texts.
-- [ ] **Row border.** A look of rows, the *Row* part: tick *With Border*, pick a colour with the swatch beside it, then move *Border Width* (1 to 4) and *Opacity* under it; also with *With Background* ticked.
-  - *Expected:* the swatch, *Border Width* and *Opacity* are greyed out until *With Border* is ticked; the default is a white 1-pixel border at half opacity.
-  - Four thin edges along the row's box, inside it, over its own background and under its icon and texts; the feed and the samples follow each change at once, and after `/reload`.
-  - A look of icons has no border controls.
+- [ ] **Row border.** A look of rows, the *Row* part: each *Border*: *None*, *The Game's* (the tooltip's edge) and *Line*; with *Line*, pick a colour with its swatch, then move *Border Width* (1 to 4) and its *Opacity*; also with a background.
+  - *Expected:* the swatch, *Border Width* and *Opacity* greyed unless *Line*; the line's default is white, 1 pixel, at half opacity.
+  - The line: four thin edges along the row's box, inside it, over its own background and under its icon and texts; the game's border: the tooltip's edge around the row. The feed and the samples follow each change at once, and after `/reload`.
+  - A look of icons has the same controls on its *Row* part (the box behind each icon); note how they look.
 - [ ] **Quality border.** With a rare item, a junk row and the low-space warning in the feed, untick *Quality Border* on the *Icon* part (a look of rows), then on the *Icon* of a look of icons, and tick it again.
   - *Expected:* ticked by default, in every look made before; unticked, the icons lose their borders, the item's quality colour, the junk row's gray and the warning's red one alike, and keep their glow; the warning's name stays red. The feed and the samples follow at once, and after `/reload`.
 - [ ] **Owned count per look.** Tick the owned count's *Shown* in one look, and set *Counts* to *Bags only* with some of an item in the bank and some in the bags; loot that item. *Expected:* with *Bags only* the bank's are not counted; the other looks keep their own.
@@ -218,17 +221,16 @@ The Default look and default options unless a check says otherwise.
 
 *Keep Usable Items* and all its kinds on (the default).
 
-- [ ] **Quest starter on WoW Forever.** With fast autoloot, loot an item that starts a quest.
+- [ ] **Quest starter.** With fast autoloot, loot an item that starts a quest.
   - *Expected:* it stays at the start of the feed with the bags' quest mark; others fade in the places after it.
   - Its tooltip ends with "Left-click: dismiss. Right-click: use.".
   - A right click opens the quest's offer, and taking the quest lets the row go.
-- [ ] **Quest starter on retail.** Loot an item that starts a quest. *Expected:* it stays, as above; taking the quest from the game's own offer lets the row go.
 - [ ] **Kinds.** Loot each where you can:
   - a recipe you can learn and one you know;
   - a container you can open (a clam), and a locked box before and after picking it;
-  - a new pet, mount, toy, appearance set and heirloom, and one of each you already have.
+  - a new pet, mount and toy, and one of each you already have.
 
-  *Expected:* the usable ones stay with a pin at the icon's top left; the known recipe, the collected ones and the locked box fade as usual. Note what a right click does on an heirloom: learn it, or equip it.
+  *Expected:* the usable ones stay with a pin at the icon's top left; the known recipe, the collected ones and the locked box fade as usual.
 - [ ] **Without an icon.** In a look, untick the icon's *Shown*; keep two usable items. *Expected:* the quest mark or the pin just before the row's left edge, and "+1" inside its right edge.
 - [ ] **Several.** Two kept items at once. *Expected:* the second waits under the first, with a "+1" badge at the icon's bottom left; letting the first go shows the second.
 - [ ] **Stacks.** Loot three clams. *Expected:*
@@ -244,7 +246,7 @@ The Default look and default options unless a check says otherwise.
 - [ ] **Placing.** With a kept item showing, move the feed in Edit Mode, change its row height and its fill direction. *Expected:* right clicks still hit the item where it is, after each change (out of combat).
 - [ ] **Switches.** Turn off each kind, then *Keep Usable Items*, then *Items* with a kept item showing. *Expected:* those items fade as usual, and with *Items* off a kept item goes; the kinds sit under the switch on the look window's *Content* tab, greyed out while it is off.
 - [ ] **Below the minimum quality.** Set the minimum quality to Uncommon and loot a common usable item. *Expected:* it shows and stays.
-- [ ] **WoW Forever's collections.** On WoW Forever, the kinds on the look window's *Content* tab. *Expected:* only the kinds whose collections the client has (note which).
+- [ ] **WoW Forever's collections.** The kinds on the look window's *Content* tab. *Expected:* only the kinds whose collections the client has (note which).
 
 ### Low-space warning
 
@@ -268,11 +270,11 @@ The Default look and default options unless a check says otherwise.
 
 - [ ] **Junk in one row.** Loot several gray items and an item you marked as junk. *Expected:* one row, "Junk" in gray with the sell-junk icon and the items' count ("×5"); its tooltip lists each item with its count. A gray item marked not junk, and an item the client has not loaded yet, get rows of their own. Untick *Junk in one row* on *Content*: each item has its own row again.
 - [ ] **Usable junk.** Pick a lockbox (a junkbox, gray) and loot it if you can. *Expected:* it leaves the junk row and stays in the feed as a kept item.
-- [ ] **Quest items.** On WoW Forever, loot a quest item (one a quest asks you to collect). *Expected:* the gold quest border on its icon, as in the bags; an item that starts a quest keeps its "!"; with the icon hidden in the design, no mark.
+- [ ] **Quest items.** Loot a quest item (one a quest asks you to collect). *Expected:* the gold quest border on its icon, as in the bags; an item that starts a quest keeps its "!"; with the icon hidden in the design, no mark.
 - [ ] **Shift-click.** Hold Shift and click an item row, with the chat's input box open and closed. *Expected:* the link goes into the chat, as from the bags. Ctrl-click opens the dressing room. Without Shift, clicks on rows that are not gear reach the world.
 - [ ] **Right-click to equip.** Loot a piece of gear you can wear. *Expected:* its tooltip ends with "Right-click: equip."; a right click equips it, or swaps it with what you wear; a bind-on-equip piece asks first. In a fight, armour is refused by the game and a weapon swaps. Gear that has left the bags takes no clicks.
 - [ ] **One after another.** Loot a corpse or a container with several items at once. *Expected:* the rows come in one after another, a short moment apart, and later leave one after another the same way. *Delay between rows* on *Timings* at 0: all at once; at 0.5: clearly apart. The pointer over the feed holds the rows still waiting.
-- [ ] **Background.** On *Appearance*, tick *Background* (its *Color*, *Opacity* and *Fade at the Edges* greyed until then), pick a *Color* (and *Cancel* once), keep *Opacity* at 50 %. *Expected:* the background in that colour covers the rows and reaches past them on every side by half a row (or half an icon), fading out there over the whole margin, round at the corners; with *Fade at the Edges* off, a plain box with sharp edges only 4 pixels past the rows; no seams where its pieces meet, at a few UI scales; as rows come and go it grows and shrinks smoothly. The same with a look of icons.
+- [ ] **Background.** On *Appearance*, *Background* *Own Color* (its *Color* and *Opacity* greyed until then), pick a *Color* (and *Cancel* once), keep *Opacity* at 50 %, *Border* at *Soft Edge* (the default). *Expected:* the background in that colour covers the rows and reaches past them on every side by half a row (or half an icon), fading out there over the whole margin, round at the corners; with *Border* *None*, a plain box with sharp edges only 4 pixels past the rows and their icons' quality borders; with *Line* or *The Game's*, that edge on the edge of the box, the fill not reaching past it, with the rows and every icon's border inside it and 4 pixels of fill between them; *Background* *The Game's*: the game's dark fill. No seams where its pieces meet, at a few UI scales; as rows come and go it grows and shrinks smoothly. The same with a look of icons.
 
 ### At rest
 
@@ -284,9 +286,9 @@ The feed draws on every frame only while something moves, and a few times a seco
 
 ## Junk
 
-Some gray items and some items above gray in the bags; Auctionator installed for the checks that name it; QuestieDB installed for the checks that name it, and not installed for the others.
+Some gray items and some items above gray in the bags; Auctionator, TradeSkillMaster (TSM) and QuestieDB installed for the checks that name them, and not installed for the others.
 
-- [ ] **Self-test.** `/ltm debug selftest`, and the report in *Bug Report*. *Expected:* an `Auctionator:` line and a `QuestieDB:` line (`working` with the addon enabled, `not installed` without it), a `Junk:` line with the junk to sell and the marks, and `Last sale: none this session` before any sale.
+- [ ] **Self-test.** `/ltm debug selftest`, and the report in *Bug Report*. *Expected:* an `Auctionator:`, a `TSM:` and a `QuestieDB:` line (`working` with the addon enabled, `not installed` without it), a `Junk:` line with the junk to sell and the marks, and `Last sale: none this session` before any sale.
 
 ### The groups and the suggestions
 
@@ -329,10 +331,12 @@ The same groups in all three junk windows.
   - drag an item from *Junk* to *Not Junk* and back, and a suggestion to either: the same; clicks do not move items between *Junk* and *Not Junk*;
   - *To Junk* on a subgroup sends all of it to *Junk*;
   - let a dragged item go on the window's title or bottom: nothing changes; nothing goes onto the game's cursor during a drag.
-- [ ] **Prices.** With and without Auctionator. *Expected:*
-  - without it, merchant prices;
-  - with it, an item with an auction price is weighed by it after the 5 % cut, and its tooltip shows *Auction price*;
+- [ ] **Prices.** With Auctionator alone, TSM alone, both, and neither. *Expected:*
+  - with neither, merchant prices;
+  - with one, an item with an auction price is weighed by it after the 5 % cut, and its tooltip shows *Auction price (Auctionator)* or *Auction price (TSM)*;
+  - with both, the source chosen in *Auction Prices* first; an item it has no price for takes the other's, its tooltip naming that one;
   - a soulbound item (an equipped, then removed bind-on-equip piece) is weighed by the merchant's price only.
+  - Note whether TSM has prices on WoW Forever without its desktop app (`/tsm`, or the tooltips): if it has none, its items go by Auctionator's or the merchant's.
 - [ ] **Tooltips.** Point at items. *Expected:* the game's own tooltip for the bag item (with the comparison while Shift is held, or always with *Always compare items*), then why it is suggested or hinted, and what its clicks and drags do.
 - [ ] **Deleting.**
   - Drag a gray stack out of the window and let it go over the game world. *Expected:* it is gone, with a chat line, and no "Interface action failed because of an AddOn" message.
@@ -389,9 +393,11 @@ The same groups in all three junk windows.
 
 ### Options
 
-- [ ] **Order.** *Expected:* under *Enable Junk Management*: *Edit the Junk List*, *Loot Window Button* with *Style*, *Bag Window Button*, *At Merchants*, then a heading *Suggestions* with the five rules two to a row: *Quest Done*, *Leftovers from Quests*, *Your Class Can't Use It*, *Already Known*, *Outgrown*; each rule's tooltip says what it finds.
+- [ ] **Order.** *Expected:* under *Enable Junk Management*: *Edit the Junk List*, *Loot Window Button* with *Style*, *Bag Window Button*, *At Merchants*, *Auction Prices* (with both Auctionator and TSM only), then a heading *Suggestions* with the five rules two to a row: *Quest Done*, *Leftovers from Quests*, *Your Class Can't Use It*, *Already Known*, *Outgrown*; each rule's tooltip says what it finds.
 - [ ] **Without QuestieDB.** *Expected:* under the switch, a frame like the game's Auto Loot box (in white, not red): «Suggestions about quests are better with QuestieDB…», and *Copy the QuestieDB Address* under the text, inside the frame; the button opens a small window with the address selected, to copy with Ctrl+C (Cmd+C on a Mac); typing changes nothing; Escape and *Close* close it.
 - [ ] **With QuestieDB.** *Expected:* no frame.
+- [ ] **Neither Auctionator nor TSM.** *Expected:* under the switch, a frame «Auction prices come with Auctionator, which is not installed.» with *Copy the Auctionator Address*; the button opens the small window with `https://www.curseforge.com/wow/addons/auctionator`. With either addon (and `/reload`): no frame.
+- [ ] **Auction Prices.** With both, *Auction Prices* (*Auctionator*) after *At Merchants*, its tooltip saying the other's price and the merchant's come next; choose *TSM*. *Expected:* the junk windows' prices and tooltips follow; kept per profile and in a profile text. With one of them, no such row.
 
 ### The switch
 
@@ -401,7 +407,7 @@ The same groups in all three junk windows.
 
 On WoW Forever. Before the first check, note the game settings: `/dump C_CVar.GetCVar("SoftTargetInteract")`, and the same for `SoftTargetInteractRange`, `SoftTargetInteractArc`, `SoftTargetInteractOnlyInRange`, `SoftTargetIconGameObject`, `SoftTargetIconInteract`, `SoftTargetNameplateInteract` and `nameplateGameObjectMaxDistance`. Turn the extended log on (`/ltm debug log on`) to keep each target's line in the journal (`/ltm debug log`).
 
-- [ ] **Self-test.** `/ltm debug selftest`, and the report in *Bug Report*. *Expected:* a `Highlights:` line with every function `yes` (note any `NO`), the settings with Lootoman's values, the cursors found (note how many) and your Herbalism and Mining. On retail there is no such line.
+- [ ] **Self-test.** `/ltm debug selftest`, and the report in *Bug Report*. *Expected:* a `Highlights:` line with every function `yes` (note any `NO`), the settings with Lootoman's values, the cursors found (note how many) and your Herbalism and Mining.
 - [ ] **Each kind.** Walk up to a herb, an ore vein, a chest (and a crate or barrel you have looted before), and a quest object. *Expected:* each sparkles gold, in the same style, when it is the object the Interact key would use; at most one at a time.
 - [ ] **The look.** *Expected:* only a few small gold stars twinkling around the object, on every kind; no glow, frame or ring.
 - [ ] **States.** *Expected:* full sparkles in reach, quieter out of reach, faint on a locked chest or a node that needs more skill; no flicker at the edge of reach.
@@ -409,7 +415,7 @@ On WoW Forever. Before the first check, note the game settings: `/dump C_CVar.Ge
 - [ ] **The switches.** Turn each kind off and on, without `/reload`. *Expected:* the kinds stand in two columns (quest objects and chests on the left, herbs and ore on the right), hovering one lights only its half, and *Only What You Can Gather* sits a little apart under them; each applies at once; with all off, nothing sparkles; *Only What You Can Gather* greys out while both herbs and ore are off.
 - [ ] **Professions.** On a character without Herbalism or Mining. *Expected:* herbs and ore stay dark; with *Only What You Can Gather* off, they sparkle; with Herbs on and Ore off, only herbs.
 - [ ] **Never sparkle.** NPCs, players, corpses, a mailbox and the fishing bobber. *Expected:* no sparkles, and no nameplate, bar, name or icon from Lootoman over them; the object under the sparkles shows no bar, name or icon either.
-- [ ] **Interact icons.** With *Interact Key Icons* on in the game's options and *Above the Object: Nothing*. *Expected:* no herb leaf or pickaxe over a sparkling herb or vein; walk on to an NPC: its icon shows as before. Turn highlights off: `SoftTargetIconInteract` is back at `1`.
+- [ ] **Interact icons.** With *Interact Key Icons* on in the game's options and the highlight look's *What Shows: Nothing*. *Expected:* no herb leaf or pickaxe over a sparkling herb or vein; walk on to an NPC: its icon shows as before. Turn highlights off: `SoftTargetIconInteract` is back at `1`.
 - [ ] **No icon without sparkles.** On a character without Mining, with *Only What You Can Gather* on, walk up to an ore vein. *Expected:* no sparkles and no pickaxe over it (unless *Interact Key Icons* was your own setting before).
 - [ ] **Self-cast.** With *Enable Interact Key* off before highlights: stand next to an NPC, then next to a player, and cast a friendly spell (a heal) without a target, out of combat and as a fight begins. *Expected:* it lands on you. Note whether soft targeting pauses as a fight begins (debug line, or `SoftTargetInteract` at 0).
 - [ ] **Your own interact key.** With *Enable Interact Key* on before highlights. *Expected:* the key keeps working on NPCs; nothing pauses it.
@@ -417,45 +423,48 @@ On WoW Forever. Before the first check, note the game settings: `/dump C_CVar.Ge
 - [ ] **Other addons.** With a nameplate addon loaded (Platynator), then with Lueur. *Expected:* herbs, ore, chests and quest objects sparkle all the same, with no interact icon over them; what the nameplate addon draws itself (its plate) stays its own. With Lueur, note how both effects look.
 - [ ] **The game's loot sparkle.** With `outlineModeShowLootEffectWhenDisabled` on (Forever Loot Sparkles, or by hand), look at a quest object. *Expected:* note how both sparkles look together.
 - [ ] **In a fight.** *Expected:* the sparkles keep working; a switch changed in the fight applies at once, game settings after it; no errors and no blocked action.
-- [ ] **Profile texts.** Share a profile on WoW Forever and import it on retail. *Expected:* it reads, with the highlights' part left out.
 - [ ] **A quest object's quest changes.** Stand at a quest object until it sparkles; finish the objective it is for (or abandon the quest), and accept a quest that wants an object you stand at. *Expected:* the sparkles follow at once: the object you no longer need stops sparkling as a quest object, the one you now need starts.
 - [ ] **Quest objects before the first one.** The extended log on (`/ltm debug log on`). Accept a quest that asks to collect objects from the world, and walk up to one before collecting any. *Expected:* it sparkles at once, as a quest object; the debug line says `quest by game`, `quest by tooltip` or `quest by objective`. Collect them all (or abandon the quest), walk up to another: no sparkles. A mailbox, a vendor and an object the quest does not want: no sparkles. Note the quest and the debug line of any quest object that stays dark.
 - [ ] **Corpses to skin.** On a character with Skinning, the extended log on (`/ltm debug log on`). Walk up to a corpse you killed and have not looted, loot it, then walk up to it again; then to corpses others killed, looted and not. *Expected:* a corpse sparkles only once it can be skinned (looted, or with no loot), with its name and the skinning icon over it; faint with too little skill; no empty nameplates over the other corpses. Note each corpse's line in `/ltm debug log` (its cursor, and `no nameplate` if the game gave none). On a character without Skinning: no sparkles, unless *Only What You Can Gather* is off (note whether the skinning cursor shows at all). Untick *Corpses to Skin*: none.
 - [ ] **Corpses with a nameplate addon.** With Platynator (or another nameplate addon) enabled, walk up to a corpse that can be skinned. *Expected:* only the sparkles, the skinning icon and the corpse's name: no health bar, name or numbers from the nameplate addon over it. Walk away: other units' plates look as before. A herb or a vein still shows the nameplate addon's own icon, if it draws one.
 - [ ] **After a client update.** *Expected:* the object's nameplate still stays hidden under the sparkles (no name, bar or interact icon from the game), and the self-test's `Highlights:` line shows every function `yes`.
 
-### The icon and the name over a sparkling object
+### The highlight look
 
-On WoW Forever, with the default settings unless the check says otherwise.
+The sparkles and what shows over a sparkling object are a highlight look: named, shared by profiles, each profile using one. Default settings unless the check says otherwise.
 
-- [ ] **The default.** Walk up to a herb, an ore vein, a chest and a quest object. *Expected:* over the stars, the object's interaction icon (the herb leaf, the pickaxe, the hand) and its name under it, in white with an outline, fully opaque, about the size of the game's normal text; one icon only, ours (the game's own stays off); NPCs keep the game's icon.
-- [ ] **On the options page.** Right under *Highlight Lootable Objects*, *Intensity* (a slider, 100 %) and under it *Sparkle Color* (a gold swatch); a bigger gap, then the heading *What to Highlight* (in the checkbox labels' font) with the four kinds in two columns and *Only What You Can Gather*; a bigger gap, then *Above the Object* (*Icon and name*) with *Opacity* (100 %), *Text Size* (12), *Text Color* (a white swatch) and *Text Style* (*Outline*) under it. Choose *Icon*: *Expected:* the three text settings greyed, *Opacity* not; the icon alone at the centre. Choose *Nothing*: *Opacity* greyed too; nothing over the object. Each change applies at once. Turn highlights off: the heading and every setting greyed.
-- [ ] **Size, colour and style.** With *Icon and name*: move *Text Size* to 8 and 24; pick a colour with the swatch, then open it again and press *Cancel*; try *Shadow*, *Outline*, *Thick outline* and *Backdrop* over grass, snow, stone and water. *Expected:* the name follows each change at once; Cancel puts the colour before back; the backdrop is a dark strip just around the name; note which style reads best.
-- [ ] **Intensity.** Move *Intensity* to 10 % and back to 100 %; walk out of reach, then to a locked chest or a node that needs more skill. *Expected:* the stars follow the slider at once; out of reach and locked they are fainter, by the same share; the icon and the name stay as they are.
-- [ ] **Sparkle colour.** Pick another colour with *Sparkle Color*, then open it again and press *Cancel*. *Expected:* the stars take the colour at once, and Cancel puts the gold back; the icon and the name keep theirs.
-- [ ] **Opacity.** Move *Opacity* to 10 % and back. *Expected:* the icon and the name follow at once, the stars do not.
+- [ ] **The default.** Walk up to a herb, an ore vein, a chest and a quest object. *Expected:* gold stars at full brightness; over them, the object's interaction icon (the herb leaf, the pickaxe, the hand) and its name under it, in white with an outline, fully opaque, about the size of the game's normal text; one icon only, ours (the game's own stays off); NPCs keep the game's icon.
+- [ ] **On the options page.** Right under *Highlight Lootable Objects*: *Highlight Look* (*Default*) with *Edit* beside it; a bigger gap, then the heading *What to Highlight* (in the checkbox labels' font) with the four kinds in two columns and *Only What You Can Gather*. No other setting of the stars or the label there. Turn highlights off: the look, *Edit*, the heading and every setting greyed.
+- [ ] **The look menu.** In *Highlight Look*'s dropdown: *+ New look*, then for a look *Edit*, *Copy*, *Rename*, *Reset* and delete, *Import* and *Share*. *Expected:* as the feed's look menu (*Feed looks and their window*); the profile uses a new look or a copy; a deleted look's profiles go back to Default.
+- [ ] **The window.** *Edit*. *Expected:* *Highlight Look: Default*, the tabs *Sparkles* and *Icon and Name*, a sample on the right: still gold stars around a herb with its icon (the herb leaf) and *Peacebloom* over them, a grey line under it saying the stars twinkle in the game; the zoom, the light backdrop and the widening as in the feed's window. Escape closes it; the first time in a fight it refuses with a chat line.
+- [ ] **Sparkles.** *Intensity* to 10 % and back, *Sparkle Color* another colour, then again with *Cancel*. *Expected:* the sample and the real stars follow at once; Cancel puts the colour before back; out of reach and locked they are fainter by the same share; the icon and the name keep theirs.
+- [ ] **What shows.** *What Shows*: *Icon*, then *Nothing*, then *Icon and name*; *Opacity* to 10 % and back. *Expected:* with *Icon*, the icon alone at the centre, the *Name* and *Text* controls greyed; with *Nothing*, nothing over the object, *Opacity* and the whole *Icon and Name* tab greyed; the opacity on the icon and the name only, not the stars.
+- [ ] **The icon.** *Icon Size* 12 and 48; *Height Above the Sparkles* −40 and 40. *Expected:* the icon follows, and the label moves down and up over the stars.
+- [ ] **The name's place.** *Place*: *Under the Icon*, *Above the Icon*, *Left of the Icon*, *Right of the Icon*; *Gap* 0 and 20. *Expected:* the name moves around the icon, its gap away; the icon stays in the middle with the name beside it, the name in the middle with the icon over or under it.
+- [ ] **The name's text.** *Text Size* 8 and 24; *Color* with its swatch (and *Cancel* once); each *Text Style*; *Plate* with its colour and *Opacity*, over grass, snow, stone and water. *Expected:* the name follows at once; the plate is a strip just around the name; note which reads best.
+- [ ] **The plate under both.** On *Background and Border*: *Background* *Own Color* with a colour and an opacity, *Border* *The Game's*, then *Line* with its colour, width and opacity. *Expected:* one box under the icon and the name together, around both at every place of the name; with both *None*, no box.
+- [ ] **Per profile.** A second look used by another profile; switch profiles near a herb. *Expected:* the stars and the label change at once. *Apply* in the window, on a look the profile does not use, makes it use that look.
 - [ ] **In a fight.** *Expected:* the icon and the name keep showing (the name may be one the game hides from addons: it still shows); no errors.
 - [ ] **A nameplate addon.** With Platynator. *Expected:* our icon and name over the stars; the addon's own plate stays its own; no second icon from the game.
-- [ ] **Kept.** `/reload`, and a profile text shared and imported. *Expected:* the four settings kept; a new character gets *Icon and name*.
-- [ ] **Russian client.** *Expected:* «Яркость искр», «Цвет искр», «Что подсвечивать» with «Трупы для свежевания» and «Только то, что можно собрать», «Над объектом», «Непрозрачность», «Ничего», «Иконка», «Иконка и название», «Размер текста», «Цвет текста», «Оформление текста» with «Тень», «Обводка», «Толстая обводка», «Подложка»; nothing cut.
+- [ ] **Kept.** `/reload`, and a profile text with the look shared and imported. *Expected:* the look kept and used; a new character gets the Default look.
+- [ ] **Russian client.** *Expected:* «Вид подсветки», «Искры» with «Яркость искр» and «Цвет искр», «Над объектом» with «Что показывать», «Ничего», «Иконка», «Иконка и название», «Иконка и название» (the tab) with «Высота над искрами», «Положение» («Под иконкой», «Над иконкой», «Слева от иконки», «Справа от иконки»), «Отступ», «Мироцвет»; «Что подсвечивать» with «Трупы для свежевания» and «Только то, что можно собрать»; nothing cut.
 
 ## Loot rolls
 
-On WoW Forever and on retail. Rolls need a group with group loot (a dungeon); the demo needs none. Before the first check, `/ltm debug selftest` and the report in *Bug Report*. *Expected:* a `Loot rolls:` line with 4 of the game's roll frames found and their container found (note any other count).
+Rolls need a group with group loot (a dungeon); the demo needs none. Before the first check, `/ltm debug selftest` and the report in *Bug Report*. *Expected:* a `Loot rolls:` line with 4 of the game's roll frames found and their container found (note any other count).
 
 ### On the options page
 
-- [ ] **The block.** *Expected:* *Track Loot Rolls* (on) with its note «Every roll in your group goes into the roll history.» and *Roll History* at the right end of its row; under it, indented:
-  - *Show the Loot Rolls Window* (on), its note «It opens once you have chosen; closing it clears its list.»;
-  - further in, *Background Opacity* (100 %) and *Show the Border* (on), greyed while the window's option is off;
-  - further in, *Hide the Game's Roll Frames* (off), its note «You then roll in the Loot Rolls window.»;
+- [ ] **The block.** *Expected:* the heading *Loot Rolls* (no switch), then:
+  - *Roll In* (*The Game's Roll Frames*), its tooltip saying that going back to the game's frames needs a reload; under it, indented: *Move the Loot Roll Frames in Edit Mode* (on) with *Edit*, *Show Who Rolled What* (on) and *Open the Loot Rolls Window After Your Choice* (on), each with its note;
+  - *Roll Panel Look* and *Loot Rolls Window Look*, each with its dropdown and *Edit*;
   - with no addon to give the advice on whether to need, a white frame (*Whether to need* below);
-  - *Show Who Rolled What* (on), its note on the panel beside the game's roll frame;
-  - *Move the Loot Roll Frames in Edit Mode* (on), *Edit* right after its label, its note on where Edit Mode is;
-  - *Detect Ninja Looters* (off), *Edit Rules* right after its label.
+  - *Keep the Roll History* (on), its note, *Roll History* at the right end of its row;
+  - *Detect Ninja Looters (Beta)* (off), *Edit Rules* right after its label.
   - No demo. Hovering a checkbox lights only its row, a button takes its own click. In English and in Russian, no label runs into its button.
-- [ ] **What greys what.** *Expected:* untick *Show the Loot Rolls Window*: *Hide the Game's Roll Frames* greys (keeping its tick). Tick *Hide the Game's Roll Frames* (with the window's option on): *Show Who Rolled What* and *Move the Loot Roll Frames in Edit Mode* grey, with *Edit*. *Edit Rules* is greyed until *Detect Ninja Looters* is ticked.
-- [ ] **Off.** Untick *Track Loot Rolls*. *Expected:* everything under it greyed, *Roll History* too; no panels, no window, nothing goes into the history while it is off; nothing of the roll frames in Edit Mode, and the game's roll frames where the game puts them, even if they were moved. Tick it again: all back, the moved frames on their place at the next roll.
+- [ ] **What greys what.** *Roll In: The Loot Rolls Window*. *Expected:* the three options under *Roll In* and *Roll Panel Look* grey (keeping their values), *Loot Rolls Window Look* stays. Back to *The Game's Roll Frames* with *Open the Loot Rolls Window After Your Choice* off: *Loot Rolls Window Look* greys. *Edit Rules* is greyed until *Detect Ninja Looters (Beta)* is ticked; *Roll History* until *Keep the Roll History* is.
+- [ ] **All off.** Untick *Show Who Rolled What*, *Open the Loot Rolls Window After Your Choice*, *Keep the Roll History*, *Move the Loot Roll Frames in Edit Mode* and the detection. *Expected:* no panels, no window, nothing goes into the history; nothing of the roll frames in Edit Mode, and the game's roll frames where the game puts them, even if they were moved. Tick them again: all back, the moved frames on their place at the next roll.
+- [ ] **The history off.** Untick *Keep the Roll History* with a roll going. *Expected:* nothing more kept; the panels and the window still work. `/ltm rolls` and the minimap menu's *Roll History* show the game's dialog asking to turn on “Keep the Roll History”, with *Options*. With the detection on, a grey line under it: «Without the roll history, only the item's stats and type are judged; with it, also what a player needed in the group and last time.»; marks by the class rules still show, no *Needed 4 of 4* or *Last time*.
 
 ### The panel beside the game's roll frames
 
@@ -464,26 +473,26 @@ On WoW Forever and on retail. Rolls need a group with group loot (a dungeon); th
 - [ ] **The screen's edge.** With the roll frames moved near the right edge (Edit Mode below). *Expected:* the panels stand at the frames' left.
 - [ ] **After a /reload.** `/reload` during a roll. *Expected:* the game shows its frame again, with its panel.
 - [ ] **Two copies of one item.** If a boss drops two of the same, choose differently on each. *Expected:* each panel shows the choices of its own copy; your line shows what you chose there.
-- [ ] **A raid.** Or a group of more than five where possible. *Expected:* short lines: the leading roll and name, *Need: N*, greed and pass as the game's icons with counts (transmog too on retail), *Not chosen: N*; each line's tooltip names its players; never taller than the room the game leaves per frame.
+- [ ] **A raid.** Or a group of more than five where possible. *Expected:* short lines: the leading roll and name, *Need: N*, greed and pass as the game's icons with counts, *Not chosen: N*; each line's tooltip names its players; never taller than the room the game leaves per frame.
 - [ ] **The loot history's own.** After a roll, the game's loot history (its button, or the loot history window). *Expected:* the panel's choices and rolls match it.
 - [ ] **Trash.** Roll on an item from trash, not a boss. *Expected:* the panel fills too; if it stays on *Waiting for the rolls…* for more than two seconds, then fills from the chat's lines, note it (the loot history did not have the drop).
 - [ ] **Off.** Untick *Show Who Rolled What*. *Expected:* no panels, at once; the game's frames as before; the *Loot Rolls* window and the history still work. Tick it with a roll open: its panel comes back at once.
 
 ### The demo
 
-- [ ] **A dungeon's roll.** Out of a group, *Hide the Game's Roll Frames* off: `/ltm demo roll dung` (it is on no menu and not on the options page). *Expected:* a look-alike of the game's roll frame where the game's frames stand, looking as the game's own (the loot toast's border, the item's icon in its quality border, the name in its quality colour, need, greed and pass, the yellow timer running for a minute), on a purple ring (Band of the Better Half on WoW Forever; a blue dagger, Gutwrencher, on retail), with its panel: Varian, Tyrande, Jaina, Shaw and Player, your own line, lit, in your class colour. Within about twelve seconds the four choose and roll one by one, the leader changes. No real character's name anywhere (it is for the store's pictures). The first time in a session the item may take a moment.
-- [ ] **Your choice.** Choose on it. *Expected:* the look-alike goes at once; half a second later the *Loot Rolls* window opens with the item on top, lit, its panel filling as the others choose, then the winner. With *Show the Loot Rolls Window* off: no window. With *Show Who Rolled What* off: the look-alike without its panel. Nothing goes to the game: `/ltm rolls` shows nothing of it.
+- [ ] **A dungeon's roll.** Out of a group, *Roll In: The Game's Roll Frames*: `/ltm demo roll dung` (it is on no menu and not on the options page). *Expected:* a look-alike of the game's roll frame where the game's frames stand, looking as the game's own (the loot toast's border, the item's icon in its quality border, the name in its quality colour, need, greed and pass, the yellow timer running for a minute), on a purple ring (Band of the Better Half), with its panel: Varian, Tyrande, Jaina, Shaw and Player, your own line, lit, in your class colour. Within about twelve seconds the four choose and roll one by one, the leader changes. No real character's name anywhere (it is for the store's pictures). The first time in a session the item may take a moment.
+- [ ] **Your choice.** Choose on it. *Expected:* the look-alike goes at once; half a second later the *Loot Rolls* window opens with the item on top, lit, its panel filling as the others choose, then the winner. With *Open the Loot Rolls Window After Your Choice* off: no window. With *Show Who Rolled What* off: the look-alike without its panel. Nothing goes to the game: `/ltm rolls` shows nothing of it.
 - [ ] **You choose last.** `/ltm demo roll dung`, wait until the four have chosen, then choose. *Expected:* the roll ends at once, and the window opens with the item and its winner, never empty. With the window open already: the next run's item joins its top at once.
 - [ ] **Untouched.** Let the timer run out. *Expected:* the look-alike goes; you pass; no window.
 - [ ] **A raid's roll.** `/ltm demo roll raid`. *Expected:* four look-alikes stacked upwards (Vis'kag the Bloodletter, Deathbringer, Ring of Binding, Netherwind Crown); the fifth, Helm of Wrath, comes when you choose on one. Their panels in short lines: twenty-six passes and more counted, the Test players named only in the line's tooltip.
 - [ ] **Items of your own.** `/ltm demo roll dung 5191,6460` (IDs split by commas, no spaces). *Expected:* those two items. An ID the game does not have is named in the chat and left out; `/ltm demo roll` alone gives the command's lines.
-- [ ] **With the game's frames hidden.** *Hide the Game's Roll Frames* on, `/ltm demo roll raid`. *Expected:* no look-alikes; the *Loot Rolls* window opens at once with the five items on top, newest first, our buttons and timers; a choice moves a row under the line, its timer going on; closing while one waits asks first; untouched, they end as a pass.
-- [ ] **With the detection on.** *Detect Ninja Looters* on, `/ltm demo roll dung`, then choose. *Expected:* the warrior or the rogue who needs the ring (it has intellect) gets the skull mark, the reasons in the tooltip; when the item fits all four, one who needs it carries *Last time: …*. Right-click the mark in the *Loot Rolls* window: *Exception: Agreed in the Chat* turns it into the tick, in the demo only. In the raid: the squares, one more marked for needing nearly everything. No *Suspicious Needs* window at the end.
+- [ ] **Rolling in the window.** *Roll In: The Loot Rolls Window*, `/ltm demo roll raid`. *Expected:* no look-alikes; the *Loot Rolls* window opens at once with the five items on top, newest first, our buttons and timers; a choice moves a row under the line, its timer going on; closing while one waits asks first; untouched, they end as a pass.
+- [ ] **With the detection on.** *Detect Ninja Looters (Beta)* on, `/ltm demo roll dung`, then choose. *Expected:* the warrior or the rogue who needs the ring (it has intellect) gets the skull mark, the reasons in the tooltip; when the item fits all four, one who needs it carries *Last time: …*. Right-click the mark in the *Loot Rolls* window: *Exception: Agreed in the Chat* turns it into the tick, in the demo only. In the raid: the squares, one more marked for needing nearly everything. No *Suspicious Needs* window at the end.
 - [ ] **Not during a roll, not in a fight.** `/ltm demo roll dung` while a real roll is open, then in a fight. *Expected:* a chat line each time, no demo.
 
 ### Ninja detection
 
-With *Detect Ninja Looters* on, in a group with group loot. Where the group cannot be made to need, the demo shows the marks.
+With *Detect Ninja Looters (Beta)* on, in a group with group loot. Where the group cannot be made to need, the demo shows the marks.
 
 - [ ] **Armor not their own.** A cloth wearer needs mail, a plate wearer needs cloth (on WoW Forever a warrior's leather is his own up to 40). *Expected:* the skull after the name, the reason in the tooltip (*Mail: not a Mage's armor*); on a BoE item *(BoE)* after it.
 - [ ] **Past the level.** On WoW Forever, a warrior past level 40 needs mail. *Expected:* *Mail: not a Warrior's armor past level 40*. Note whether Forever lets warriors wear plate only from 40 (the rule the defaults follow).
@@ -496,10 +505,10 @@ With *Detect Ninja Looters* on, in a group with group loot. Where the group cann
 
 ### The Ninja Rules window
 
-- [ ] **Opening.** With *Detect Ninja Looters* ticked: `/ltm ninja`, *Edit Rules* on the options page, the minimap menu's *Ninja Rules*. *Expected:* *Ninja Rules* with two tabs, *Classes* first, on your own class; Escape closes it; the first time in a fight it refuses with a chat line. With the detection off: `/ltm ninja` and the menu's entry show the game's dialog «To use this, turn on “Detect Ninja Looters” in the addon's options.» with *Options* (opens the options) and *Cancel*; with the loot rolls off, the same with “Track Loot Rolls”.
+- [ ] **Opening.** With *Detect Ninja Looters (Beta)* ticked: `/ltm ninja`, *Edit Rules* on the options page, the minimap menu's *Ninja Rules*. *Expected:* *Ninja Rules* with two tabs, *Classes* first, on your own class; Escape closes it; the first time in a fight it refuses with a chat line. With the detection off: `/ltm ninja` and the menu's entry show the game's dialog «To use this, turn on “Detect Ninja Looters (Beta)” in the addon's options.» with *Options* (opens the options) and *Cancel*.
 - [ ] **Classes.** *Expected:* the client's classes in their colours (nine on WoW Forever); for each, *Armor* with the game's names of the types and *up to level* boxes beside cloth, leather, mail and plate; *Weapons* in three columns; *Primary Stats* (Spirit only on WoW Forever); what the class cannot equip greyed. Tick a type, untick another, type a level and press Enter, empty a box, type 99. *Expected:* each kept at once (the demo's marks follow); 99 refused; an empty box means any level; *Reset Class* and *Reset All* bring the defaults back.
 - [ ] **The defaults.** On WoW Forever, look at each class. *Expected:* as they were agreed (paladin cloth, druid cloth and leather, warrior and paladin mail and leather up to 40, hunter and shaman leather up to 40). Note any that look wrong.
-- [ ] **Checks.** *Expected:* no *Detect Ninja Looters* here (it is on the options page); each check, *Strictness* (*Normal*), *Lowest Quality Judged* (the game's *Uncommon*), the friends' and the summary's checkboxes; the others greyed while the detection is off. Each applies at once to open panels; kept per profile.
+- [ ] **Checks.** *Expected:* no *Detect Ninja Looters (Beta)* here (it is on the options page); each check, *Strictness* (*Normal*), *Lowest Quality Judged* (the game's *Uncommon*), the friends' and the summary's checkboxes; the others greyed while the detection is off. Each applies at once to open panels; kept per profile.
 
 ### Exceptions
 
@@ -508,7 +517,7 @@ With *Detect Ninja Looters* on, in a group with group loot. Where the group cann
 
 ### Moving the game's roll frames
 
-- [ ] **On the options page.** In the loot rolls' block, under *Show Who Rolled What*: *Move the Loot Roll Frames in Edit Mode* (on) with *Edit* right after its label, not over it, and a note under it on where Edit Mode is. *Expected:* *Edit* greyed while the checkbox is off. Off: nothing of ours in Edit Mode, and the game's roll frames where the game puts them.
+- [ ] **On the options page.** In the loot rolls' block, first under *Roll In*: *Move the Loot Roll Frames in Edit Mode* (on) with *Edit* right after its label, not over it, and a note under it on where Edit Mode is. *Expected:* *Edit* greyed while the checkbox is off, and both with *Roll In: The Loot Rolls Window*. Off: nothing of ours in Edit Mode, and the game's roll frames where the game puts them.
 - [ ] **Edit.** Tick the checkbox, press *Edit*. *Expected:* Edit Mode opens (note whether the options window closes or stays over it) with *Loot Roll Frames* picked. On WoW Forever note whether `/editmode` works at all: if not, the note's way (the game menu, Edit Mode) still does. No errors, no blocked action, nothing in the taint log about Edit Mode or the action bars.
 - [ ] **In Edit Mode.** *Expected:* *Loot Roll Frames* to pick and drag, with two look-alikes on it (the demo's items, or worn gear for one the game has not loaded) and, while *Show Who Rolled What* is on, their panels at their right; Edit Mode's blue and yellow selection over all of them, covering them, picked or not. Untick *Show Who Rolled What*: no panels, the selection over the look-alikes only. Drag it, close Edit Mode; at the next roll, the game's frames stand there, stacked upwards as the game stacks them, the panels beside them.
 - [ ] **Layouts.** Another Edit Mode layout. *Expected:* the game's place there until moved in that layout too.
@@ -517,30 +526,40 @@ With *Detect Ninja Looters* on, in a group with group loot. Where the group cann
 - [ ] **The rest stays.** With the frames moved, an extra action button shown (a quest or a boss that gives one) and an achievement or loot alert. *Expected:* both where the game puts them.
 - [ ] **Off.** Untick *Move the Loot Roll Frames in Edit Mode* with the frames moved. *Expected:* the game's place again.
 
+### The roll looks
+
+The Loot Rolls window and the Roll Panel (beside the game's roll frames) each draw with a roll look: named, shared by profiles. `/ltm demo roll dung` shows both in use.
+
+- [ ] **The window.** *Edit* beside *Loot Rolls Window Look*, then beside *Roll Panel Look*. *Expected:* *Loot Rolls Window Look: Default*, then *Roll Panel Look: Default*; the tabs *Window*, *Panel*, *Texts* and *Lines*; on the right a Loot Rolls window with a group's made-up roll to choose on (its buttons, its timer), then the thin line, a chosen one and a raid's (its short lines); and two look-alikes of the game's roll frame one over the other, a group's (a line per player) and a raid's (short lines), each with its panel beside it on the look's side. The look window opens wider than the feed's, and the look-alikes stand right of the Loot Rolls window, with *Offset* at 30 too; made narrower from its corner (or zoomed in), they go under it; widened over the tabs, beside it again. One look for both: changing it changes the group's and the raid's alike. *Reset Position* puts the Loot Rolls window back at its default place. Escape closes it; the first time in a fight it refuses with a chat line.
+- [ ] **Window.** *Background and Border*: *Background* *None*, *The Game's*, *Own Color* with its *Opacity*; *Border* *None*, *The Game's*, *Line* (colour, width, opacity), *Soft Edge*. *Place and Size*: untick *Move with the Mouse*, *Scale* 50 % and 200 %. *Rows*: *New Rows* *At the Bottom*, *Gap Between Rows*. *Timer*: *Seconds*, *Timer Color* *By Time Left*, a colour of its own. *Expected:* the sample and the real window follow at once (open one with the demo); without *Move with the Mouse* the window moves only in Edit Mode; at 0.7's defaults (the game's background and border) it looks as in 0.7; the timer goes from green to red, or counts the seconds.
+- [ ] **Panel.** *Background and Border* as above, without *Soft Edge* (the dark panel with the thin gold line by default). *Beside the Game's Roll Frame*: *Side* *Left*, *Right*, *Where There Is Room*; *Offset* 0 and 30; *Frame Scale* 50 % and 200 %. *Expected:* the panels follow at once; at 200 % the game's moved frames are larger, stacked without covering each other, their panels beside them; with the frames not moved (*Move the Loot Roll Frames in Edit Mode* off), the game's own size.
+- [ ] **Texts.** For *Item*, *Names*, *Rolls*, *How the Roll Stands* and *Whether to Need*: *Text Size*, *Text Color* (*The Game's Colors*: the quality and the class colours; *Own Color*), *Text Style*, *Plate*. *Expected:* the panels and the window follow at once, only the text changed.
+- [ ] **Lines.** Untick *Whether to Need* and *Squares in a Raid*; *A Raid From* 2 and 6 players. *Expected:* no advice line on the window's rows; no squares in a raid's panel; a group of that many players or more gets the raid's short lines.
+- [ ] **Two looks.** A new look *Raid* with another background; *Loot Rolls Window Look: Raid*, *Roll Panel Look: Default*. *Expected:* the window in *Raid*, the panels in Default; *Apply* in the window, opened on another look, makes the profile use it for the element it was opened for; renaming *Raid* keeps both uses.
+- [ ] **In a fight.** A roll in a fight with both looks changed. *Expected:* no errors, no blocked action.
+
 ### The Loot Rolls window
 
-On WoW Forever, where the game has a loot history window (`GroupLootHistoryFrame`) but never shows it, in a dungeon with group loot; on retail the game opens its own after a choice, and Lootoman's stays closed.
+WoW Forever has a loot history window (`GroupLootHistoryFrame`) but never shows it; in a dungeon with group loot.
 
-- [ ] **On the options page.** Right under *Track Loot Rolls*: *Show the Loot Rolls Window* (on), with its note and tooltip, on both clients.
-- [ ] **On retail.** Choose on a roll. *Expected:* the game's *Loot Rolls* window opens as always, and Lootoman's does not.
-- [ ] **After your choice.** An item to roll on; choose need, greed or pass. *Expected:* the game's frame goes as always; half a second later Lootoman's *Loot Rolls* window opens at the screen's left, vertically centred, about 40 pixels from the edge (the first time; a place you dragged it to before wins), narrow (about 250 pixels wide), the roll at its top, lit for a moment, with the other rolls still going under it. Each row: the item (its icon, its name in its quality colour, its tooltip on hover, Shift-click links it), under it *Rolling…*, then the winner in class colour with their button's icon and roll, or *All passed*; under it, a little indented, the panel's lines as beside the game's frames, filling as the others choose.
+- [ ] **On the options page.** Under *Roll In*: *Open the Loot Rolls Window After Your Choice* (on), with its note and tooltip.
+- [ ] **After your choice.** An item to roll on; choose need, greed or pass. *Expected:* the game's frame goes as always; half a second later Lootoman's *Loot Rolls* window opens at the screen's left, vertically centred, about 40 pixels from the edge (the first time in an Edit Mode layout; a place it has there wins), narrow (about 250 pixels wide), the roll at its top, lit for a moment, with the other rolls still going under it. Each row: the item (its icon, its name in its quality colour, its tooltip on hover, Shift-click links it), under it *Rolling…*, then the winner in class colour with their button's icon and roll, or *All passed*; under it, a little indented, the panel's lines as beside the game's frames, filling as the others choose.
 - [ ] **You chose last.** Wait until everyone else has chosen, then choose. *Expected:* the window opens with that item and its winner, never empty; every item rolled on after it joins it.
-- [ ] **It keeps them.** Leave it open through the next pulls. *Expected:* every item rolled on joins it at the top, also those you had no frame for; past three rows of five it scrolls. Drag it by its title: it stays there, also after a `/reload` and in the next session, for this character; another character has its own place.
+- [ ] **It keeps them.** Leave it open through the next pulls. *Expected:* every item rolled on joins it at the top, also those you had no frame for; past three rows of five it scrolls. Drag it by its title: it stays there, also after a `/reload` and in the next session, in this Edit Mode layout, for every character using it; another layout has its own place.
 - [ ] **Closed.** Close it (its X, or Escape), then choose on the next roll. *Expected:* it opens again with that roll only, and any other roll still going.
 - [ ] **Leaving.** With it open, leave the dungeon. *Expected:* its rows stay as they were (note any row that empties). After a `/reload` it is closed.
 - [ ] **In a fight.** Choose on a roll during a fight. *Expected:* it opens and fills; no errors, no blocked action.
 - [ ] **Exceptions on its rows.** With the detection on, right-click a marked name in it. *Expected:* as on the panels.
 - [ ] **Its height.** Drag the corner at the window's bottom right, down, then up as far as it goes. *Expected:* the cursor of the game's resize corners; the window grows and shrinks in height only, never lower than a whole row (an item to choose on, with its buttons, timer and panel) and the next item's line, never past the screen; the rows scroll within it; the corner covers neither the scroll bar nor a row's buttons. After a `/reload` and in the next session it opens as high as you left it.
-- [ ] **Its look.** With the window open (`/ltm demo roll dung`, choose): move *Background Opacity* down to 0 % and back, untick and tick *Show the Border*. *Expected:* each change at once; without the border, no frame and no title bar, the background reaching to the window's edges, the title and the X still there, the window still dragged by its top; at 0 %, only the rows, readable over the world; kept after a `/reload`.
-- [ ] **Off.** Untick *Show the Loot Rolls Window*. *Expected:* no window at your choice.
+- [ ] **In Edit Mode.** Open Edit Mode. *Expected:* *Loot Rolls* listed, the window shown with two made-up rows (one to choose on, one chosen), Edit Mode's blue and yellow selection over the whole window, its rows and title included, picked or not; picked and dragged by any point of it, and its height still changed by its corner, over the selection; it keeps its place per layout; *Reset To Default* in Edit Mode, and *Reset Position* in its look window, put it back at the left. Clicking it opens the roll look window on the window's look, not a small dialog; picking another frame closes it; leaving Edit Mode hides the window and the made-up rows.
+- [ ] **Off.** Untick *Open the Loot Rolls Window After Your Choice*. *Expected:* no window at your choice.
 
 ### Rolling in the Loot Rolls window
 
-With *Hide the Game's Roll Frames* on (it works only with *Show the Loot Rolls Window* on), in a dungeon with group loot, on WoW Forever and on retail. Note before each round whether ForeverLootRoll or another addon that replaces the game's roll frames is on: turn it off for these checks.
+With *Roll In: The Loot Rolls Window*, in a dungeon with group loot. Note before each round whether ForeverLootRoll or another addon that replaces the game's roll frames is on: turn it off for these checks.
 
-- [ ] **On the options page.** Under *Show the Loot Rolls Window*, further in: *Hide the Game's Roll Frames* (off), with the note *You then roll in the Loot Rolls window.* and its tooltip. *Expected:* greyed while the window's option is off, and with the loot rolls off.
-- [ ] **Turning it on.** Tick it. *Expected:* nothing else happens until a roll; no dialog. On a client where it cannot work, a chat line says the game's frames stay.
-- [ ] **A roll starts.** An item to roll on. *Expected:* no game roll frame; the *Loot Rolls* window opens at once (in its place), the roll on top, lit for a moment: the item, *Rolling…*, under it our buttons (need, greed, pass; transmog too on retail where the game offers it), 24 pixels each, the game's look, then a thin yellow timer the row's width, running down, then the panel's lines filling as the others choose.
+- [ ] **Turning it on.** *Roll In: The Loot Rolls Window*. *Expected:* nothing else happens until a roll; no dialog. On a client where it cannot work, a chat line says the game's frames stay.
+- [ ] **A roll starts.** An item to roll on. *Expected:* no game roll frame; the *Loot Rolls* window opens at once (in its place), the roll on top, lit for a moment: the item, *Rolling…*, under it our buttons (need, greed, pass), 24 pixels each, the game's look, then a thin yellow timer the row's width, running down, then the panel's lines filling as the others choose.
 - [ ] **The buttons.** Hover each. *Expected:* the game's word for it; a greyed need or greed (an item your class may not need) gives the game's reason in its tooltip, and takes no click. Click greed. *Expected:* a moment later the row goes under a thin line at the bottom part, the same row without its buttons, its timer still running while the others choose; the panel shows your greed as on the game's frame. No second click possible.
 - [ ] **An item that binds.** Need on a bind-on-pickup item. *Expected:* the game's own question; *Cancel* leaves the row on top with its buttons, to choose again; *Okay* takes it under the line.
 - [ ] **Several rolls.** A boss with two or more items. *Expected:* each on top with its buttons, newest first; chosen ones go under the line, newest first there too. Move the pointer onto a button as a new roll comes in on top: the click right after the rows moved does nothing (half a second); the next one works.
@@ -549,15 +568,14 @@ With *Hide the Game's Roll Frames* on (it works only with *Show the Loot Rolls W
 - [ ] **Closed, a roll comes.** Close it (after *Close*), then the next roll. *Expected:* it opens with the new roll and every roll still waiting on top.
 - [ ] **In a fight.** A roll during a fight; choose with our buttons. *Expected:* it works; no errors, no blocked action.
 - [ ] **After a /reload.** `/reload` during a roll. *Expected:* the game's frame for that roll shows as well as our row; either works.
-- [ ] **On retail.** Choose with our buttons. *Expected:* note whether the game's own *Loot Rolls* window opens too.
-- [ ] **Turning it off.** Untick it. *Expected:* the game's dialog *The game's roll frames come back after a reload. Reload now?*; *Reload* reloads, and the game's frames are back. The same when turning off *Show the Loot Rolls Window* or *Track Loot Rolls* with it on; *Hide the Game's Roll Frames* keeps its tick, greyed, and ticking the window's option again hides the game's frames again.
+- [ ] **Turning it off.** *Roll In: The Game's Roll Frames*. *Expected:* the game's dialog *The game's roll frames come back after a reload. Reload now?*; *Reload* reloads, and the game's frames are back; *Cancel* keeps the choice, the game's frames back at the next reload.
 - [ ] **Hidden interface.** Alt+Z with the window open, then again. *Expected:* the window comes back with its rows.
 
 ### Whether to need
 
 On the Loot Rolls window's rows, with Forever Leveling BiS (WoW Forever) or Pawn installed; with neither, no line.
 
-- [ ] **On the options page.** With neither addon. *Expected:* under *Hide the Game's Roll Frames*, a white frame: on WoW Forever «Advice on whether to need comes with Forever Leveling BiS, which is not installed.» and *Copy the Forever Leveling BiS Address*, Pawn not named; on retail the same with Pawn and *Copy the Pawn Address*. The button opens the small window with the address to copy. With either addon installed (and `/reload`), no frame, whether or not it answers.
+- [ ] **On the options page.** With neither addon. *Expected:* under the two looks, a white frame: «Advice on whether to need comes with Forever Leveling BiS, which is not installed.» and *Copy the Forever Leveling BiS Address*, Pawn not named. The button opens the small window with the address to copy. With either addon installed (and `/reload`), no frame, whether or not it answers.
 - [ ] **Forever Leveling BiS.** A roll on gear you can wear. *Expected:* under *Rolling…*, *Main spec: +12.3 (Forever Leveling BiS)* in green for an upgrade, the same with a minus in grey for one that is not; nothing for an item you wear, can not wear, or that is not gear. The number matches the one in its own tooltip line for the main spec. Its off spec lines show in the item's tooltip only.
 - [ ] **Pawn.** Without Forever Leveling BiS, with Pawn and a scale for your spec (and one for an off spec, if you like). *Expected:* *Upgrade: +15% (Pawn: <scale>)* in green, the best of the scales shown, or *Not an upgrade (Pawn)* in grey; the same numbers as Pawn's tooltip.
 - [ ] **Both.** *Expected:* only Forever Leveling BiS's line.
@@ -566,7 +584,7 @@ On the Loot Rolls window's rows, with Forever Leveling BiS (WoW Forever) or Pawn
 
 ### The roll history
 
-- [ ] **Opening.** `/ltm rolls`, *Roll History* at the right end of *Track Loot Rolls*'s row on the options page (greyed while it is off), *Roll History* in the minimap menu after *Ninja Rules*. *Expected:* the *Roll History* window; Escape closes it; the first time in a fight it refuses with a chat line. With the loot rolls off, the command and the menu ask to turn on “Track Loot Rolls”.
+- [ ] **Opening.** `/ltm rolls`, *Roll History* at the right end of *Keep the Roll History*'s row on the options page (greyed while it is off), *Roll History* in the minimap menu after *Ninja Rules*. *Expected:* the *Roll History* window; Escape closes it; the first time in a fight it refuses with a chat line. With the history off, the command and the menu ask to turn on “Keep the Roll History”.
 - [ ] **Empty.** On a character with no rolls kept. *Expected:* a line saying so; *Clear the History* greyed.
 - [ ] **The groups.** After two dungeon runs. *Expected:* on the left, newest first, each with its day, its places, how many drops and players, and a skull where needs were marked (detection on); the newest shown on the right.
 - [ ] **A group.** *Expected:* its players in class colours with *Need, greed, pass, won* and, with marks, the skull and how many; then its drops in time order, each with its time and place under the item, the winner with their button and roll, and the choices beside it as on the panels.
@@ -580,14 +598,14 @@ On the Loot Rolls window's rows, with Forever Leveling BiS (WoW Forever) or Pawn
 ### The made-up history
 
 - [ ] **The demo.** `/ltm demo rollhistory`. *Expected:* *Roll History (Demo)* on three made-up groups, the roll demo's: two runs of Varian, Tyrande, Jaina, Shaw and Player on dungeon items, and a raid of forty on Onyxia's items, where the Test players pass on everything (the first time some items may take a moment; one the client lacks is left out). Player's lines are lit as your own. With the detection on: Shaw marked for needing everything in the first run, one of those needs excused, *Last time* on his need in the second; three heroes of the raid marked. Exceptions and *Clear the History* there touch only it; `/ltm rolls` afterwards shows your own history. No real character's name (it is for pictures).
-- [ ] **The Suspicious Needs window's demo.** *Detect Ninja Looters* on: `/ltm demo exceptions dung`, then `/ltm demo exceptions raid`. *Expected:* the *Suspicious Needs* window, as after leaving a group: Shaw's needs of the first run, one ticked already; then the raid's three who needed everything, each need with its reasons. Ticking one touches only the made-up group. With the detection off: a chat line, no window.
+- [ ] **The Suspicious Needs window's demo.** *Detect Ninja Looters (Beta)* on: `/ltm demo exceptions dung`, then `/ltm demo exceptions raid`. *Expected:* the *Suspicious Needs* window, as after leaving a group: Shaw's needs of the first run, one ticked already; then the raid's three who needed everything, each need with its reasons. Ticking one touches only the made-up group. With the detection off: a chat line, no window.
 - [ ] **Full.** `/ltm demo rollhistory full`. *Expected:* 30 groups, 400 drops; opening, scrolling and choosing groups stay quick (note any stutter).
 
 ### The history and debugging
 
 - [ ] **Kept by group.** Run a dungeon, `/ltm debug rolls` in the middle and after leaving. *Expected:* the open rolls and their drops; the group with the day it began and its last drops (place, players, winner). `/reload` in the middle: the same group goes on.
 - [ ] **In the bug report.** *Expected:* under the options, `Loot rolls: on; detection …, strictness …; classes with changed rules …; history … groups, … drops; live window …`, then the roll frames' line.
-- [ ] **The game's strings.** On each client: `/dump LOOT_ROLL_NEED`, `/dump LOOT_ROLL_ROLLED_NEED`, `/dump LOOT_ROLL_WON`, `/dump LOOT_ROLL_ALL_PASSED`. *Expected:* note the texts (the chat fallback reads them).
+- [ ] **The game's strings.** `/dump LOOT_ROLL_NEED`, `/dump LOOT_ROLL_ROLLED_NEED`, `/dump LOOT_ROLL_WON`, `/dump LOOT_ROLL_ALL_PASSED`. *Expected:* note the texts (the chat fallback reads them).
 - [ ] **Names in the chat.** On WoW Forever, after a roll, the chat's roll lines. *Expected:* note how a name of two words is written there.
 
 ## The journal and bug reports
@@ -606,26 +624,26 @@ On the Loot Rolls window's rows, with Forever Leveling BiS (WoW Forever) or Pawn
 ## Debug commands
 
 - [ ] **demo loot.** `/ltm demo loot` alone. *Expected:* the pieces it takes, in English. Then each set below; *Expected:* the rows come as for real loot (merged, the junk row, the minimum quality, the delay between rows), and a piece it cannot read is named in the chat:
-  - every kind of row: `/ltm demo loot 2589x5 2592 exp+12345 rep["Stormwind"]+250 rep["Stormwind"]-25 gold+1.2345`, a faction with a space in its name (`/ltm demo loot rep["Steamwheedle Cartel"]+50`), and on retail `/ltm demo loot currency[3008]+50` (a currency the character has);
+  - every kind of row: `/ltm demo loot 2589x5 2592 exp+12345 rep["Stormwind"]+250 rep["Stormwind"]-25 gold+1.2345`, and a faction with a space in its name (`/ltm demo loot rep["Steamwheedle Cartel"]+50`);
   - junk in one row: `/ltm demo loot 4865x3 2589` (a gray pelt, a cloth), and a Shift-clicked link of a gray item from the bags with `x2`;
   - the delay between rows: `/ltm demo loot 2589 2592 4306 4338 14047 2770 2771 2772`;
-  - an item the client has not seen this session (on retail, an ID from the current expansion): it comes a moment later; `/ltm demo loot 999999` names it as not existing;
+  - an item the client has not seen this session: it comes a moment later; `/ltm demo loot 999999` names it as not existing;
   - a bad piece: `/ltm demo loot dance 2589x0 gold+0.00001`;
   - with the loot feed off: one line says so.
 - [ ] **debug junk.** `/ltm debug junk` with a gray item's link, a marked one, a suggested one (soulbound gear your class cannot use) and an ID you do not hold. *Expected:* the decision and why (gray, marked junk, marked not junk), the mark, the stacks in the bags, the suggestion rule or *no*, whether a quest wants it, the usable kind, and the prices; the same with junk management off.
 - [ ] **debug bags.** With a full reagent bag, `/ltm debug bags`. *Expected:* each bag with its kind, family and free slots; the totals; the look's three thresholds, the reagent one *reached* if it is on; the warning's text as the feed shows it.
 - [ ] **The demos.** `/ltm demo`. *Expected:* the demos listed, `exceptions`, `loot`, `roll` and `rollhistory`; neither `/ltm help` nor `/ltm debug help` names them. `/ltm demo roll dung` out of a group: the loot rolls' demo plays (the checks under *The demo*).
-- [ ] **debug target.** On WoW Forever, point at a herb you can gather, one you cannot, a chest and nothing. *Expected:* the target's facts, its kind and why it sparkles or not, and the game settings the highlights hold (*held*); *no soft target* with nothing. On retail `debug target` is not a command (the debug list shows).
+- [ ] **debug target.** Point at a herb you can gather, one you cannot, a chest and nothing. *Expected:* the target's facts, its kind and why it sparkles or not, and the game settings the highlights hold (*held*); *no soft target* with nothing.
 
 ## Minimap icon
 
 - [ ] **The icon.** Log in. *Expected:* a round icon with Lootoman's picture (a bag of coins and a purple gem) at the minimap's bottom left, sharp, its corners hidden under the round border; its tooltip *Lootoman* and the version, *Click: options*, *Right-click: menu*, *Drag: move*. A click opens the options.
-- [ ] **The menu.** Right-click it. *Expected:* *Options*, *Loot Feed Look*, *Junk*, *Ninja Rules*, *Bug Report*, each opening its window, and no demo. Turn junk management off and choose *Junk*, turn the loot feed off and choose *Loot Feed Look*, untick *Detect Ninja Looters* and choose *Ninja Rules*. *Expected:* each time the game's dialog «To use this, turn on “…” in the addon's options.» naming the option, with *Options* and *Cancel*; the same from `/ltm junk`, `/ltm feed` and `/ltm ninja`.
+- [ ] **The menu.** Right-click it. *Expected:* *Options*, *Loot Feed Look*, *Highlight Look* (on WoW Forever only), *Loot Rolls Look* (the roll look window on the profile's *Loot Rolls Window Look*, with either *Roll In*), *Junk*, *Ninja Rules*, *Roll History*, *Bug Report*, each opening its window, and no demo. Turn junk management off and choose *Junk*, turn the loot feed off and choose *Loot Feed Look*, on WoW Forever untick *Highlight Lootable Objects* and choose *Highlight Look*, untick *Detect Ninja Looters (Beta)* and choose *Ninja Rules*. *Expected:* each time the game's dialog «To use this, turn on “…” in the addon's options.» naming the option, with *Options* and *Cancel*; the same from `/ltm junk`, `/ltm feed` and `/ltm ninja`.
 - [ ] **Dragging.** Drag it round the minimap, `/reload`. *Expected:* it follows the edge and stays where it was put; another character has it at the bottom left. In Edit Mode, make the minimap bigger and smaller: the icon stays on its edge.
 - [ ] **Square minimap.** With a minimap addon that makes the map square (if one is at hand). *Expected:* the icon goes along the square's edge.
 - [ ] **The checkbox.** At the top right of the options page, on the title's line: *Show the Minimap Icon* in small letters with its checkbox right of it; only the two light on hover. Untick it. *Expected:* the icon goes at once, also in a fight; another character still has it; its tooltip says *For this character.*
 - [ ] **The addon compartment.** The game's addon compartment button by the minimap. *Expected:* *Lootoman* with its picture, also with the minimap icon hidden: a click opens the options, a right click the menu, its tooltip as the icon's. On WoW Forever, only if there is no compartment button: `/dump AddonCompartmentFrame ~= nil`; `false`, the client has no compartment and there is nothing to check; `true`, it has one that is hidden: note it.
-- [ ] **The addon list.** The game's AddOns list, at character selection and from the game menu. *Expected:* Lootoman with its picture beside its name, on retail and on WoW Forever.
+- [ ] **The addon list.** The game's AddOns list, at character selection and from the game menu. *Expected:* Lootoman with its picture beside its name.
 - [ ] **Buttons collectors.** With a minimap button collector (if one is at hand). *Expected:* it finds *LootomanMinimapButton*.
 
 ## Taint
@@ -634,6 +652,6 @@ On the Loot Rolls window's rows, with Forever Leveling BiS (WoW Forever) or Pawn
 
 ## Russian client
 
-- [ ] **Strings.** Game language Russian. *Expected:* every option, menu, window and message in Russian, the new ones too: *Вид ленты*, *Лента* and *Оформление* in the look window, *С фоном*, *Кнопка у окна добычи*, *Кнопка у сумок*, *У торговца*, *Выбросить хлам*, *Продать хлам*, *Список хлама*, *Отчёт об ошибке*, *Иконка у мини-карты*, *Расширенный журнал*, *Предложения*, *Изменить список хлама*, and the Auto Loot box's header with the game's own names; on WoW Forever *Подсвечивать объекты с добычей* with *Травы*, *Руда*, *Сундуки*, *Объекты заданий* and *Только травы и руду, которые можно собрать*. Nothing is cut off in the main page's dropdowns. The loot rolls: *Показывать, кто что выбрал*, *Определять ниндзя-лутеров*, *Правила ниндзя* with *Классы* and *Проверки*, *Показать демо*, *Подозрительные ниды*, *Ждём бросков…*, *Нид: …*, *Не выбрали: …*; the reasons read without broken grammar; nothing cut in the panels or the window.
+- [ ] **Strings.** Game language Russian. *Expected:* every option, menu, window and message in Russian, the new ones too: *Розыгрыши добычи* with *Где роллить*, *Вид таблички розыгрыша*, *Вид окна «Розыгрыши добычи»*, *Вести историю розыгрышей*, *Определять ниндзя-лутеров (бета)*, the look windows' tabs and parts (*Фон*, *Рамка*, *Мягкий край*, *Подложка*), *Вид подсветки*, *Цены аукциона*; *Вид ленты*, *Лента* and *Оформление* in the look window, *С фоном*, *Кнопка у окна добычи*, *Кнопка у сумок*, *У торговца*, *Выбросить хлам*, *Продать хлам*, *Список хлама*, *Отчёт об ошибке*, *Иконка у мини-карты*, *Расширенный журнал*, *Предложения*, *Изменить список хлама*, and the Auto Loot box's header with the game's own names; on WoW Forever *Подсвечивать объекты с добычей* with *Травы*, *Руда*, *Сундуки*, *Объекты заданий* and *Только травы и руду, которые можно собрать*. Nothing is cut off in the main page's dropdowns. The loot rolls: *Показывать, кто что выбрал*, *Определять ниндзя-лутеров*, *Правила ниндзя* with *Классы* and *Проверки*, *Показать демо*, *Подозрительные ниды*, *Ждём бросков…*, *Нид: …*, *Не выбрали: …*; the reasons read without broken grammar; nothing cut in the panels or the window.
 - [ ] **Feed messages.** Loot items and gain reputation. *Expected:* rows like «Репутация Штормграда +250» («Фракция «…»» for a faction name the message does not decline); the self-test still shows `20 of 20`.
 - [ ] **Numbers.** With a look of icons, loot money and gain experience in the thousands; point at the experience row. *Expected:* note the decimal point the client gives ("1.23" or "1,23"), the K and M, and the thousands separator in the tooltip.

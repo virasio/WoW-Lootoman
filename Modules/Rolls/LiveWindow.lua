@@ -17,7 +17,7 @@ local Compat, L, Storage = ns.Compat, ns.L, ns.Storage
 -- Its options give its background's opacity, and its border or none
 -- (ApplyLook).
 --
--- With the game's roll frames kept away (Hide the Game's Roll Frames), the
+-- With the game's roll frames kept away (Roll In: The Loot Rolls Window), the
 -- window is where the player rolls: it opens as a roll starts, whatever its
 -- option says, and the rolls still waiting for the player's choice stand on
 -- top, newest first, each with our buttons and the roll's timer; under a thin
@@ -36,7 +36,7 @@ local LiveWindow = {}
 ns.Rolls.LiveWindow = LiveWindow
 
 local DropRow, History, Model = ns.Rolls.DropRow, ns.Rolls.History, ns.Rolls.Model
-local Panel = ns.Rolls.Panel
+local Panel, RollLooks = ns.Rolls.Panel, ns.Rolls.Looks
 
 LiveWindow.NAME = "LootomanLootRolls"
 LiveWindow.PAD = 12
@@ -53,6 +53,11 @@ LiveWindow.HEIGHT = LiveWindow.TOP + 3 * (DropRow.BELOW_ITEM + 2 + 2 * Panel.PAD
 LiveWindow.MIN_HEIGHT = LiveWindow.TOP + DropRow.BELOW_ITEM + DropRow.ADVICE + 2 + DropRow.BUTTON + 2 + DropRow.TIMER + 2 + Panel.MAX_HEIGHT
 	+ LiveWindow.GAP + DropRow.BELOW_ITEM + LiveWindow.PAD
 LiveWindow.FIRST_ROWS = 4
+-- Over other windows; in Edit Mode, under its selection.
+LiveWindow.STRATA = "HIGH"
+LiveWindow.EDIT_STRATA, LiveWindow.EDIT_LEVEL = "MEDIUM", 100
+-- The level of Edit Mode's selection, as the game's template sets it.
+LiveWindow.SELECTION_LEVEL = 1000
 -- How long it waits after the player's choice for the game's own window.
 LiveWindow.WAIT = 0.5
 -- How long a moved row takes no click; how often the timers move; the room
@@ -132,23 +137,54 @@ local function highest()
 	return math.max(LiveWindow.HEIGHT, UIParent:GetHeight() or 0)
 end
 
+-- Its place: in Edit Mode's place for the layout in use (EditMode.lua puts
+-- it there); without LibEditMode, where the player put it, kept for the
+-- character. The place 0.7 kept for the character is taken once as the
+-- layout's, when a layout is known and has none of its own (takeOver).
+local function takeOver()
+	local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
+	if not frame.editMode or type(kept.point) ~= "string" or ns.EditMode.HasPosition(frame) or not ns.EditMode.LayoutName() then
+		return
+	end
+	local done
+	if (kept.relativePoint or kept.point) == kept.point then
+		done = ns.EditMode.SetPosition(frame, kept.point, kept.x or 0, kept.y or 0)
+	else
+		frame:ClearAllPoints()
+		frame:SetPoint(kept.point, UIParent, kept.relativePoint, kept.x or 0, kept.y or 0)
+		done = ns.EditMode.SavePosition(frame)
+	end
+	if done then
+		kept.point, kept.relativePoint, kept.x, kept.y = nil, nil, nil, nil
+	end
+end
+
 local function place()
-	local where = saved()
-	frame:ClearAllPoints()
-	frame:SetPoint(where.point, UIParent, where.relativePoint, where.x, where.y)
+	if frame.editMode then
+		takeOver()
+	else
+		local where = saved()
+		frame:ClearAllPoints()
+		frame:SetPoint(where.point, UIParent, where.relativePoint, where.x, where.y)
+	end
 	local height = Storage:GetCharacterSection(LiveWindow.SECTION).height
 	local top = highest()
 	frame:SetResizeBounds(LiveWindow.WIDTH, LiveWindow.MIN_HEIGHT, LiveWindow.WIDTH, top)
 	frame:SetHeight(type(height) == "number" and math.max(LiveWindow.MIN_HEIGHT, math.min(top, height)) or LiveWindow.HEIGHT)
 end
 
--- Keeps where the player put the window, and its height.
+-- Keeps where the player put the window (in Edit Mode's place, without it
+-- for the character), and its height, for the character.
 local function keep(window)
+	local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
+	kept.height = window:GetHeight()
+	if frame.editMode then
+		ns.EditMode.SavePosition(window)
+		return
+	end
 	local point, _, relativePoint, x, y = window:GetPoint(1)
 	if point then
-		local kept = Storage:GetCharacterSection(LiveWindow.SECTION)
 		kept.point, kept.relativePoint, kept.x, kept.y = point, relativePoint, x, y
-		kept.height = window:GetHeight()
 	end
 end
 
@@ -178,24 +214,29 @@ end
 -- Where the template puts the background: under the title bar, inside the border.
 LiveWindow.BG_INSET = { left = 6, top = 20, right = 2, bottom = 2 }
 
--- The window's look, as its options say: its background's opacity, and its
--- border, the game's frame with the title bar; without it, the background
--- reaches to the window's edges, under the title and the close button.
+-- The window's look, as the look its profile names says (Looks.lua): its
+-- box, the game's background and frame with the title bar by default, drawn
+-- with the template's own; without the game's frame the background reaches
+-- to the window's edges, under the title and the close button. Its scale;
+-- its rows' gap and order, their texts and timers (Redraw).
 function LiveWindow.ApplyLook()
 	if not frame then
 		return
 	end
-	local bordered = Storage:Get("Rolls", "windowBorder") ~= false
-	frame.NineSlice:SetShown(bordered)
+	local look = RollLooks.Window()
+	frame.look = look
+	local box = look.window.box
+	ns.LookDraw.Box(frame, box, { where = "window", nineSlice = frame.NineSlice, flat = frame.Bg, level = frame:GetFrameLevel() })
 	local inset = LiveWindow.BG_INSET
 	frame.Bg:ClearAllPoints()
-	if bordered then
+	if box.border == "game" then
 		frame.Bg:SetPoint("TOPLEFT", inset.left, -inset.top)
 		frame.Bg:SetPoint("BOTTOMRIGHT", -inset.right, inset.bottom)
 	else
 		frame.Bg:SetAllPoints(frame)
 	end
-	frame.Bg:SetAlpha(math.max(0, math.min(100, tonumber(Storage:Get("Rolls", "windowOpacity")) or 100)) / 100)
+	frame:SetScale(look.window.place.scale / 100)
+	LiveWindow.Redraw()
 end
 
 -- Builds the window, hidden, with its first rows.
@@ -206,13 +247,18 @@ function LiveWindow.Build()
 	frame = CreateFrame("Frame", LiveWindow.NAME, UIParent, "DefaultPanelFlatTemplate")
 	frame:Hide()
 	frame:SetSize(LiveWindow.WIDTH, LiveWindow.HEIGHT)
-	frame:SetFrameStrata("HIGH")
+	frame:SetFrameStrata(LiveWindow.STRATA)
 	frame:SetToplevel(true)
 	frame:SetClampedToScreen(true)
 	frame:EnableMouse(true)
 	frame:SetMovable(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
+	-- Dragged with the mouse while its look allows it.
+	frame:SetScript("OnDragStart", function(window)
+		if not frame.look or frame.look.window.place.drag then
+			window:StartMoving()
+		end
+	end)
 	frame:SetScript("OnDragStop", function(window)
 		window:StopMovingOrSizing()
 		keep(window)
@@ -256,6 +302,29 @@ function LiveWindow.Build()
 	frame.rows = {}
 	for _ = 1, LiveWindow.FIRST_ROWS do
 		newRow()
+	end
+	-- In Edit Mode, with its place per layout; clicked there, its look's
+	-- window opens instead of the dialog. Dragged with the mouse while its
+	-- look allows it, its place kept as in Edit Mode.
+	frame.editMode = ns.EditMode.Register(ns.Rolls.Module, frame, {
+		key = "LootRolls",
+		name = Compat.GetGlobalString("LOOT_ROLLS") or L["Loot Rolls"],
+		default = { point = LiveWindow.DEFAULT.point, x = LiveWindow.DEFAULT.x, y = LiveWindow.DEFAULT.y },
+		onEditMode = LiveWindow.Preview,
+		window = function()
+			ns.Rolls.LookWindow.OpenFromEditMode("windowLook")
+		end,
+		closeWindow = function()
+			ns.Rolls.LookWindow.CloseFromEditMode()
+		end,
+	})
+	if frame.editMode then
+		ns.EditMode.Draggable(frame, function()
+			return not frame.look or frame.look.window.place.drag
+		end)
+		frame:HookScript("OnDragStop", function(window)
+			keep(window)
+		end)
 	end
 	LiveWindow.ApplyLook()
 	-- Closed, it forgets what it showed. Closed by Escape while a roll
@@ -374,7 +443,7 @@ local function tick()
 		end
 		local running = false
 		for _, row in ipairs(frame.rows) do
-			if row.entry and row.frame:IsShown() and row.timer and row.timer:IsShown() then
+			if row.entry and row.frame:IsShown() and row.timer and (row.timer:IsShown() or row.seconds:IsShown()) then
 				local share = timeShare(row.entry) or 0
 				DropRow.SetTimer(row, share)
 				running = running or share > 0
@@ -402,6 +471,19 @@ function LiveWindow.Redraw()
 			order[#order + 1] = entry
 		end
 	end
+	-- Newest at the bottom: each part's rows from the oldest.
+	local look = frame.look or RollLooks.Window()
+	if look.window.list.direction == "up" then
+		local function reverse(first, last)
+			while first < last do
+				order[first], order[last] = order[last], order[first]
+				first, last = first + 1, last - 1
+			end
+		end
+		reverse(1, top)
+		reverse(top + 1, #order)
+	end
+	local gap = look.window.list.gap
 	local choosing = rolling()
 	local y, shown, anyTimer = 0, 0, false
 	local lined = false
@@ -412,14 +494,15 @@ function LiveWindow.Redraw()
 			if index > top and shown > 0 and not lined then
 				lined = true
 				frame.line:ClearAllPoints()
-				frame.line:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -(y + math.floor(LiveWindow.LINE / 2) - LiveWindow.GAP))
+				frame.line:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -(y + math.floor(LiveWindow.LINE / 2) - gap))
 				frame.line:Show()
-				y = y + LiveWindow.LINE - LiveWindow.GAP
+				y = y + LiveWindow.LINE - gap
 			end
 			lined = lined or index > top
 			if not entry.view then
 				view.choosable = (index <= top) or nil
 				view.timer = choosing and timeShare(entry) or nil
+				view.timerTotal = entry.total
 			elseif type(view.timeShare) == "function" then
 				view.timer = view.timeShare()
 			end
@@ -430,9 +513,10 @@ function LiveWindow.Redraw()
 				guard(row)
 			end
 			row.entry, row.y = entry, y
+			row.look = look
 			row.frame:ClearAllPoints()
 			row.frame:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -y)
-			y = y + DropRow.Draw(row, view) + LiveWindow.GAP
+			y = y + DropRow.Draw(row, view) + gap
 			if entry.light then
 				entry.light = nil
 				DropRow.Light(row)
@@ -592,6 +676,53 @@ function LiveWindow.AddView(view, quiet)
 	end
 	LiveWindow.Redraw()
 	return true
+end
+
+-- Edit Mode: the window shows two made-up rolls where it stands, one to
+-- choose on and one chosen, so it can be picked and moved; they go when Edit
+-- Mode closes, and the window with them unless it has rolls of its own (from
+-- before, or come in meanwhile).
+local previewViews
+function LiveWindow.Preview(active)
+	if not frame then
+		return
+	end
+	-- Under Edit Mode's selection, which the game's template keeps on MEDIUM,
+	-- level 1000: over the window it can be picked and dragged. Its size grip
+	-- stays over the selection, so its height can still be changed there.
+	if active then
+		frame:SetFrameStrata(LiveWindow.EDIT_STRATA)
+		frame:SetFrameLevel(LiveWindow.EDIT_LEVEL)
+		local selection = ns.EditMode.Selection(frame)
+		local over = selection and selection.GetFrameLevel and selection:GetFrameLevel() or LiveWindow.SELECTION_LEVEL
+		frame.grip:SetFrameLevel(over + 1)
+	else
+		frame:SetFrameStrata(LiveWindow.STRATA)
+		frame.grip:SetFrameLevel(frame:GetFrameLevel() + 1)
+	end
+	if active then
+		if previewViews then
+			return
+		end
+		local wasShown = frame:IsShown()
+		previewViews = { ns.Rolls.Demo.SampleView("choose"), ns.Rolls.Demo.SampleView("chosen"), wasShown = wasShown }
+		LiveWindow.AddView(previewViews[2], true)
+		LiveWindow.AddView(previewViews[1], true)
+	elseif previewViews then
+		local views = previewViews
+		previewViews = nil
+		for index = #entries, 1, -1 do
+			if entries[index].view == views[1] or entries[index].view == views[2] then
+				table.remove(entries, index)
+			end
+		end
+		-- A real roll may have come in meanwhile: the window stays for it.
+		if views.wasShown or #entries > 0 then
+			LiveWindow.Redraw()
+		else
+			LiveWindow.Hide()
+		end
+	end
 end
 
 -- Whether the window shows a made-up drop's view now.

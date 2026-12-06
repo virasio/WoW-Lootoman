@@ -1,4 +1,5 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local UI = require("tests.mocks.UI")
 
@@ -76,22 +77,29 @@ describe("the roll history window", function()
 		assert.same({ true, "Roll History", "LootomanRollHistory" }, { frame:IsShown(), frame.title, frame.name })
 		Loader.ui.PressEscape()
 		assert.is_false(frame:IsShown())
-		local button = ns.SettingsPanel.main.switchButtons.Rolls
+		local button = ns.SettingsPanel.main.rollHistory
 		assert.same({ "UIPanelButtonTemplate", "Roll History" }, { button.template, button.text })
 		button.scripts.OnClick(button)
 		assert.is_true(frame:IsShown())
 		frame:Hide()
 		ns.MinimapIcon.ShowMenu(Loader.ui.UIParent)
-		Loader.ui.contextMenu.entries[5].callback()
+		for _, entry in ipairs(Loader.ui.contextMenu.entries) do
+			if entry.text == "Roll History" then
+				entry.callback()
+			end
+		end
 		assert.is_true(frame:IsShown())
 	end)
 
-	it("asks to turn on the loot rolls while they are off", function()
-		ns.Modules:SetEnabled("Rolls", false)
+	it("asks to turn on the history while it is not kept", function()
+		ns.Storage:Set("Rolls", "history", false)
 		Test.RunSlashCommand("LOOTOMAN", "rolls")
 		assert.is_nil(Window.Frame())
 		local popup = settings.popups[#settings.popups]
-		assert.same({ "GENERIC_CONFIRMATION", "Track Loot Rolls" }, { popup.which, popup.data.text_arg1 })
+		assert.same({ "GENERIC_CONFIRMATION", "Keep the Roll History" }, { popup.which, popup.data.text_arg1 })
+		RollsHelper.Off(ns)
+		Test.RunSlashCommand("LOOTOMAN", "rolls")
+		assert.equals("Keep the Roll History", settings.popups[#settings.popups].data.text_arg1)
 	end)
 
 	it("opens the first time only out of combat", function()
@@ -386,7 +394,7 @@ describe("the roll history window", function()
 
 	it("closes as the loot rolls turn off", function()
 		Window.Open()
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		assert.is_false(Window.Frame():IsShown())
 	end)
 end)

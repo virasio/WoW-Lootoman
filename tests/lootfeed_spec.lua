@@ -1,14 +1,23 @@
 local Loader = require("tests.helpers.loader")
+local RollsHelper = require("tests.helpers.rolls")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 local Formats = require("tests.fixtures.globalstrings")
+local UI = require("tests.mocks.UI")
 
 local LINK = "|cffffffff|Hitem:2589::|h[Linen Cloth]|h|r"
 local QUALITIES = { "Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary" }
 
 -- Just enough of LibEditMode to see what the feed registers.
 local function newLibEditMode()
-	local lib = { frames = {}, settings = {}, callbacks = {}, SettingType = { Dropdown = 0, Checkbox = 1, Slider = 2, Divider = "divider" } }
-	function lib:AddFrame(frame, _, default, name) self.frames[frame] = { default = default, name = name } end
+	local lib = { frames = {}, settings = {}, callbacks = {}, frameSelections = {},
+		SettingType = { Dropdown = 0, Checkbox = 1, Slider = 2, Divider = "divider" } }
+	function lib:AddFrame(frame, _, default, name)
+		self.frames[frame] = { default = default, name = name }
+		-- Its selection, as the library makes it: a child over the whole frame.
+		local selection = UI.NewFake(frame)
+		selection:SetAllPoints()
+		self.frameSelections[frame] = selection
+	end
 	function lib:AddFrameSettings(frame, settings) self.settings[frame] = settings end
 	function lib:AddFrameSettingsButtons(frame, buttons)
 		self.buttons = self.buttons or {}
@@ -181,6 +190,25 @@ describe("loot feed module", function()
 		assert.is_true(frame.shown)
 		lib.Fire("exit")
 		assert.is_false(frame.shown)
+	end)
+
+	it("has its Edit Mode selection over its background, which reaches past the rows", function()
+		local frame, selection = module.feed.frame, lib.frameSelections[module.feed.frame]
+		-- 4 pixels past the rows and 4 more for the icons' quality borders.
+		assert.same({ { "TOPLEFT", frame, "TOPLEFT", -8, 8 }, { "BOTTOMRIGHT", frame, "BOTTOMRIGHT", 8, -8 } }, selection.points)
+		-- With a line around the background, past the line too.
+		ns.Feed.Looks.SetDesign("Default", "background", "border", "line")
+		ns.Feed.Looks.SetDesign("Default", "background", "borderWidth", 2)
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -10, 10 }, selection.points[1])
+		-- A soft edge: as far as it fades, half a row past the rows.
+		ns.Feed.Looks.SetDesign("Default", "background", "fill", "color")
+		ns.Feed.Looks.SetDesign("Default", "background", "border", "soft")
+		local margin = ns.Feed.Frames.BackgroundMargin(module:Layout())
+		assert.is_true(margin > 10)
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -margin, margin }, selection.points[1])
+		-- Without a fill there is nothing to fade.
+		ns.Feed.Looks.SetDesign("Default", "background", "fill", "none")
+		assert.same({ "TOPLEFT", frame, "TOPLEFT", -8, 8 }, selection.points[1])
 	end)
 
 	it("shows what the player loots", function()
@@ -482,22 +510,25 @@ describe("loot feed module", function()
 		module:Set("maxRows", 3)
 		-- Three rows of 32 and two gaps of 6: the Large design drawn at 12 of 13.
 		assert.same({ 108, 277 }, { module.feed.frame.height, module.feed.frame.width })
-		module:Set("backgroundOpacity", 80)
-		module:Set("backgroundColor", "ff8000")
-		-- No background until it is switched on.
-		assert.equals(0, module.feed.frame.Back.alpha)
-		module:Set("background", true)
-		assert.same({ 0.8, { 1, 128 / 255, 0 } }, { module.feed.frame.Back.alpha, module.feed.frame.Back.pieces.center.vertex })
-		-- The margin fades out, or without the fade is as solid as the middle.
-		local corner = module.feed.frame.Back.pieces.topLeft
-		assert.same({ ns.Feed.Frames.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
-		local back = module.feed.frame.Back
-		assert.equals(16, back.pieces.top.height)
-		module:Set("backgroundFade", false)
-		-- Solid, and only 4 pixels past the rows.
-		assert.same({ nil, { 1, 1, 1, 1 }, 4, 4 }, { corner.texture, corner.colorTexture, back.pieces.top.height, corner.width })
-		module:Set("backgroundFade", true)
-		assert.same({ ns.Feed.Frames.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
+		local Looks = ns.Feed.Looks
+		Looks.SetDesign("Default", "background", "opacity", 80)
+		Looks.SetDesign("Default", "background", "color", "ff8000")
+		-- No background until it has a fill.
+		local box = module.feed.frame.Back.lookBox
+		assert.is_nil(box.pieces)
+		Looks.SetDesign("Default", "background", "fill", "color")
+		assert.same({ true, 0.8, { 1, 128 / 255, 0 } }, { box.pieces.center.shown, box.pieces.center.alpha, box.pieces.center.vertex })
+		-- The margin fades out, or without the soft edge is a plain box.
+		local corner = box.pieces.topLeft
+		assert.same({ ns.LookDraw.FADE, { 0, 0.5, 0, 0.5 } }, { corner.texture, corner.texCoord })
+		assert.equals(16, box.pieces.top.height)
+		Looks.SetDesign("Default", "background", "border", "none")
+		-- Solid, and only 4 pixels past the rows and their icons' quality
+		-- borders (4 pixels out of an icon of 32).
+		assert.same({ false, true, { 1, 128 / 255, 0, 0.8 } }, { corner.shown, box.plain.shown, box.plain.colorTexture })
+		assert.same({ "TOPLEFT", box, "TOPLEFT", -8, 8 }, box.plain.points[1])
+		Looks.SetDesign("Default", "background", "border", "soft")
+		assert.same({ true, false }, { corner.shown, box.plain.shown })
 		assert.equals(3, module.model.options.maxRows)
 		module:Set("direction", "down")
 		assert.equals("down", module.feed.options.direction)
@@ -519,7 +550,7 @@ describe("loot feed module", function()
 	it("stops reading events and hides when turned off", function()
 		Test.SetMoney(150)
 		-- The loot rolls read the loot chat too.
-		ns.Modules:SetEnabled("Rolls", false)
+		RollsHelper.Off(ns)
 		ns.Modules:SetEnabled("LootFeed", false)
 		assert.is_false(Test.IsRegistered("CHAT_MSG_LOOT"))
 		-- Other modules may still listen to money; the feed does not.

@@ -28,8 +28,8 @@ local Compat, L, Storage, Text = ns.Compat, ns.L, ns.Storage, ns.Text
 -- once; the others wait for a free one), each with its panel (with Show Who
 -- Rolled What on); a choice on one takes it away, and the Loot Rolls window
 -- opens a moment later with that roll and the others still going (with its
--- option on), or takes it in when open. With Hide the Game's Roll Frames on
--- (and the window's option with it), the window opens at once
+-- option on), or takes it in when open. With the rolls in the Loot Rolls
+-- window (Roll In), the window opens at once
 -- with the rolls on top, our buttons and their timers; a choice moves a roll
 -- under the line. A right click on a marked need excuses it, in the demo
 -- only; no Suspicious Needs window at the end (/ltm demo exceptions shows
@@ -278,7 +278,7 @@ local function draw(roll)
 		roll.card.frame.timer:SetValue(math.max(0, Demo.LENGTH - (Compat.GetTime() - roll.started)))
 		-- Its panel as a real roll's: while Show Who Rolled What is on.
 		if Storage:Get("Rolls", "panels") then
-			Panel.Show(roll.card.panel, roll.card.frame, view)
+			Panel.Show(roll.card.panel, roll.card.frame, view, nil, ns.Rolls.Looks.Panel())
 		else
 			Panel.Hide(roll.card.panel)
 		end

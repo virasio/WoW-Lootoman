@@ -55,6 +55,18 @@ function EditMode.Selection(frame)
 	return lib and type(lib.frameSelections) == "table" and lib.frameSelections[frame] or nil
 end
 
+-- Sets how far a frame's selection reaches past the frame on each side, for a
+-- frame whose drawing reaches past it (the loot feed's background).
+function EditMode.Outset(frame, pixels)
+	local selection = EditMode.Selection(frame)
+	if not (selection and selection.SetPoint) then
+		return
+	end
+	selection:ClearAllPoints()
+	selection:SetPoint("TOPLEFT", frame, "TOPLEFT", -pixels, pixels)
+	selection:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", pixels, -pixels)
+end
+
 -- Picks a frame as a click on its selection does (the library's own
 -- handler), now in Edit Mode, or as soon as Edit Mode opens.
 local pendingPick
@@ -423,6 +435,78 @@ function EditMode.Refresh(frame)
 			end
 		end
 	end
+end
+
+-- Keeps where a registered frame stands now, after the player dragged it
+-- outside Edit Mode, as its place in the Edit Mode layout in use: by its
+-- centre, from the centre of its parent, in its own scale (as SetPoint takes
+-- it). False while no layout is known or the frame has no centre yet.
+function EditMode.SavePosition(frame)
+	if not layoutName then
+		return false
+	end
+	for _, entry in ipairs(entries) do
+		if entry.frame == frame then
+			local parent = frame:GetParent() or UIParent
+			local centerX, centerY = frame:GetCenter()
+			local width, height = parent:GetWidth(), parent:GetHeight()
+			if not centerX or not width or not height then
+				return false
+			end
+			local scale = frame:GetScale() or 1
+			local x = (centerX * scale - width / 2) / scale
+			local y = (centerY * scale - height / 2) / scale
+			local layouts = positions()[entry.key] or {}
+			positions()[entry.key] = layouts
+			layouts[layoutName] = { point = "CENTER", x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+			apply(entry)
+			return true
+		end
+	end
+	return false
+end
+
+-- Puts a registered frame at a place (as SetPoint(point, x, y) takes it,
+-- from its parent's same point) and keeps it as its place in the layout in
+-- use; false while no layout is known.
+function EditMode.SetPosition(frame, point, x, y)
+	if not layoutName then
+		return false
+	end
+	for _, entry in ipairs(entries) do
+		if entry.frame == frame then
+			local layouts = positions()[entry.key] or {}
+			positions()[entry.key] = layouts
+			layouts[layoutName] = { point = point, x = x, y = y }
+			apply(entry)
+			return true
+		end
+	end
+	return false
+end
+
+-- Lets the player drag a registered frame with the mouse outside Edit Mode,
+-- while allowed() says so (a look's "Move with the Mouse"), by handle (the
+-- frame itself by default); where it is dropped is kept as in Edit Mode. In
+-- Edit Mode the library moves it.
+function EditMode.Draggable(frame, allowed, handle)
+	handle = handle or frame
+	frame:SetMovable(true)
+	handle:EnableMouse(true)
+	handle:RegisterForDrag("LeftButton")
+	handle:SetScript("OnDragStart", function()
+		if allowed() and not EditMode.IsActive() then
+			frame.lootomanDragging = true
+			frame:StartMoving()
+		end
+	end)
+	handle:SetScript("OnDragStop", function()
+		if frame.lootomanDragging then
+			frame.lootomanDragging = nil
+			frame:StopMovingOrSizing()
+			EditMode.SavePosition(frame)
+		end
+	end)
 end
 
 -- Puts a registered frame back at its default place in the Edit Mode layout in

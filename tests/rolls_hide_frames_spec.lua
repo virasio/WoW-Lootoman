@@ -1,7 +1,7 @@
 local Loader = require("tests.helpers.loader")
 local SettingsAPI = require("tests.mocks.SettingsAPI")
 
--- Hide the Game's Roll Frames (Modules/Rolls/Rolls.lua): the game's roll
+-- Roll In: The Loot Rolls Window (Modules/Rolls/Rolls.lua): the game's roll
 -- frames kept away, the rolls in the Loot Rolls window.
 
 describe("hiding the game's roll frames", function()
@@ -21,81 +21,72 @@ describe("hiding the game's roll frames", function()
 		start()
 	end)
 
-	it("is an option under the loot rolls, off by default, with its note", function()
-		local found
-		for _, item in ipairs(ns.SettingsPanel.main.items) do
-			if item.text == "Hide the Game's Roll Frames" then
-				found = item
+	local function item(text)
+		for _, found in ipairs(ns.SettingsPanel.main.items) do
+			if found.text == text then
+				return found
 			end
 		end
+	end
+
+	-- Every option of the loot rolls off, so the module stops.
+	local function allOff()
+		for _, key in ipairs({ "history", "panels", "liveWindow", "ninja" }) do
+			ns.Storage:Set("Rolls", key, false)
+		end
+		ns.Modules:SetEnabled("RollFrames", false)
+	end
+
+	it("is a choice under the loot rolls' heading, the game's frames by default", function()
+		local found = item("Roll In")
 		assert.is_table(found)
-		assert.equals("You then roll in the Loot Rolls window.", found.region.note:GetText())
-		assert.is_false(ns.Storage:Get("Rolls", "hideGameFrames"))
+		assert.equals("game", ns.Storage:Get("Rolls", "rollIn"))
 		assert.is_nil(Test.state.gameFramesAway)
+		assert.is_table(item("Loot Rolls"))
 	end)
 
-	it("keeps the game's roll frames away once, as it turns on and at the next start", function()
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+	it("keeps the game's roll frames away once, as the window is chosen and at the next start", function()
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		assert.same({ 1, true }, { Test.state.gameFramesAway, ns.Rolls.Module.GameFramesAway() })
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		ns.Rolls.Module.RedrawAll()
 		assert.equals(1, Test.state.gameFramesAway)
 		start({ LootomanDB = Test.state.saved.LootomanDB })
 		assert.equals(1, Test.state.gameFramesAway)
 	end)
 
-	it("offers a reload when it is turned off, or when the loot rolls are, after the frames went", function()
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
-		ns.Storage:Set("Rolls", "hideGameFrames", false)
+	it("keeps the loot rolls on while the rolls are in the window, every other option off", function()
+		ns.Storage:Set("Rolls", "rollIn", "window")
+		allOff()
+		assert.is_true(ns.Rolls.Module:IsActive())
+	end)
+
+	it("offers a reload when the game's frames are chosen again, after they went", function()
+		ns.Storage:Set("Rolls", "rollIn", "window")
+		ns.Storage:Set("Rolls", "rollIn", "game")
 		local popup = settings.popups[#settings.popups]
 		assert.same({ "GENERIC_CONFIRMATION", "The game's roll frames come back after a reload. Reload now?", "Reload" },
 			{ popup.which, popup.data.text, popup.data.acceptText })
 		popup.data.callback()
 		assert.equals(1, Test.state.reloaded)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
-		local count = #settings.popups
-		ns.Modules:SetEnabled("Rolls", false)
-		assert.equals(count + 1, #settings.popups)
 	end)
 
-	it("works only with the Loot Rolls window on: greyed without it, and its turning off offers the reload", function()
-		local check
-		for _, item in ipairs(ns.SettingsPanel.main.items) do
-			if item.text == "Hide the Game's Roll Frames" then
-				check = item
-			end
-		end
-		-- Under the window's option, further in.
-		assert.equals(48, check.indent)
-		ns.Storage:Set("Rolls", "liveWindow", false)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
-		assert.same({ false, false, false }, { check.region.enabled, ns.Rolls.Module.GameFramesAway(), ns.Rolls.Module.HidesGameFrames() })
-		assert.is_nil(Test.state.gameFramesAway)
-		-- The window on again: the frames go.
-		ns.Storage:Set("Rolls", "liveWindow", true)
-		assert.same({ true, 1 }, { check.region.enabled, Test.state.gameFramesAway })
-		ns.Storage:Set("Rolls", "liveWindow", false)
-		assert.equals("The game's roll frames come back after a reload. Reload now?", settings.popups[#settings.popups].data.text)
-	end)
-
-	it("greys Show Who Rolled What and hides the panels beside the game's frames while they are away", function()
-		local panels
-		for _, item in ipairs(ns.SettingsPanel.main.items) do
-			if item.text == "Show Who Rolled What" then
-				panels = item.region
-			end
-		end
-		assert.is_true(panels.enabled)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
-		assert.is_false(panels.enabled)
-		-- Still greyed after turning it off, until the reload brings the frames back.
-		ns.Storage:Set("Rolls", "hideGameFrames", false)
-		assert.is_false(panels.enabled)
+	it("greys the game frames' own options and hides the panels beside them while the rolls are in the window", function()
+		local panels, after, move = item("Show Who Rolled What"), item("Open the Loot Rolls Window After Your Choice"),
+			item("Move the Loot Roll Frames in Edit Mode")
+		-- Under Roll In, further in.
+		assert.same({ 48, 48, 48 }, { panels.indent, after.indent, move.indent })
+		assert.same({ true, true, true }, { panels.region.enabled, after.region.enabled, move.region.enabled })
+		ns.Storage:Set("Rolls", "rollIn", "window")
+		assert.same({ false, false, false }, { panels.region.enabled, after.region.enabled, move.region.enabled })
+		-- No frames to move: moving them stops.
+		assert.is_false(ns.Modules:Get("RollFrames"):IsActive())
 	end)
 
 	it("asks for nothing when the frames never went", function()
-		ns.Storage:Set("Rolls", "hideGameFrames", false)
-		ns.Modules:SetEnabled("Rolls", false)
+		ns.Storage:Set("Rolls", "rollIn", "game")
+		allOff()
+		assert.is_false(ns.Rolls.Module:IsActive())
 		assert.same({}, settings.popups)
 	end)
 
@@ -103,7 +94,7 @@ describe("hiding the game's roll frames", function()
 		start(nil, function()
 			Test.state.gameEvent = false
 		end)
-		ns.Storage:Set("Rolls", "hideGameFrames", true)
+		ns.Storage:Set("Rolls", "rollIn", "window")
 		assert.is_false(ns.Rolls.Module.GameFramesAway())
 		assert.matches("cannot hold back", Test.state.printed[#Test.state.printed], 1, true)
 	end)

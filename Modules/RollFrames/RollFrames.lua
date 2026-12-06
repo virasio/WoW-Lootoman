@@ -2,8 +2,8 @@ local _, ns = ...
 local Bus, Compat, L = ns.Bus, ns.Compat, ns.L
 
 -- Moving the game's roll frames in Edit Mode, a module of its own, on by
--- default, working while the loot rolls are tracked (Track Loot Rolls), in
--- whose block its checkbox stands: a frame of its own in Edit Mode, Loot Roll Frames,
+-- default, working while the rolls are in the game's frames (Roll In), in the
+-- loot rolls' block, where its checkbox stands: a frame of its own in Edit Mode, Loot Roll Frames,
 -- with a place per Edit Mode layout. While it has never been moved, the game
 -- places its roll frames as always. Once moved, after each of the game's
 -- layouts of them (GroupLootContainer_Update) the four frames stand on its
@@ -26,6 +26,11 @@ local RollFrames = ns.Modules:Register({
 	description = L["Lets you place the game's loot roll frames where you want in Edit Mode, a place for each Edit Mode layout. Until you move them, the game places them as always."],
 	switchNote = L["In Edit Mode (the game menu, Edit Mode), drag “Loot Roll Frames”."],
 	requires = "Rolls",
+	-- Only with the game's roll frames: in the Loot Rolls window there are
+	-- none to move.
+	wanted = function()
+		return ns.Storage:Get("RollFrames", "enabled") == true and ns.Storage:Get("Rolls", "rollIn") ~= "window"
+	end,
 	defaults = { enabled = true },
 	switchButton = {
 		label = L["Edit"],
@@ -80,25 +85,43 @@ local function updateAnchor()
 	end
 end
 
--- The game's frames on our place, as the game stacks them.
+-- The game frames' scale while they are moved: the Roll Panel's look's (the
+-- panel goes with the frame). In the game's own layout they stand a slot
+-- apart whatever their scale, so a bigger frame would cover the next: there
+-- they keep the game's scale.
+function RollFrames.Scale()
+	return ns.Rolls.Looks.Panel().panel.frameScale / 100
+end
+
+-- The game's frames on our place, as the game stacks them, at the look's
+-- scale: the offsets are the frames' own, so they stack a scaled slot apart.
 function RollFrames.Apply()
 	updateAnchor()
 	if not RollFrames.Moved() then
+		for _, slot in ipairs(Compat.GetGameRollSlots()) do
+			if slot.frame:GetScale() ~= 1 then
+				slot.frame:SetScale(1)
+			end
+		end
 		return
 	end
+	local scale = RollFrames.Scale()
 	for _, slot in ipairs(Compat.GetGameRollSlots()) do
+		slot.frame:SetScale(scale)
 		slot.frame:ClearAllPoints()
 		slot.frame:SetPoint("CENTER", RollFrames.frame, "BOTTOM", 0, RollFrames.SLOT * (slot.slot - 0.5))
 	end
 end
 
--- The game's frames back on the game's place, as its layout puts them.
+-- The game's frames back on the game's place, as its layout puts them, at
+-- the game's scale.
 function RollFrames.Restore()
 	local container = Compat.GetGameRollContainer()
 	if not container then
 		return
 	end
 	for _, slot in ipairs(Compat.GetGameRollSlots()) do
+		slot.frame:SetScale(1)
 		slot.frame:ClearAllPoints()
 		slot.frame:SetPoint("CENTER", container, "BOTTOM", 0, RollFrames.SLOT * (slot.slot - 0.5))
 	end
@@ -118,7 +141,9 @@ end
 
 -- Edit Mode's look-alikes show the demo's items if the game has them, else
 -- worn gear (a pair of trousers will do).
+local previewing = false
 local function preview(active)
+	previewing = active == true
 	updateAnchor()
 	local frames = {}
 	if active then
@@ -147,6 +172,14 @@ local function preview(active)
 		end
 	end
 	Bus:Send("RollFramesPreview", active, frames, RollFrames.PREVIEW_STRATA, RollFrames.PREVIEW_LEVEL)
+end
+
+-- In Edit Mode, the look-alikes and their panels drawn again, in the Roll
+-- Panel's look as it is now (its scale, side, box and texts).
+function RollFrames.RefreshPreview()
+	if previewing then
+		preview(true)
+	end
 end
 
 -- The look-alikes shown in Edit Mode, for tests.
@@ -204,6 +237,7 @@ end
 
 function RollFrames:OnDisable()
 	RollFrames.starting = false
+	previewing = false
 	local wasMoved = RollFrames.frame ~= nil and ns.EditMode.HasPosition(RollFrames.frame)
 	ns.RollLookalike.anchor = nil
 	for _, card in ipairs(cards) do
