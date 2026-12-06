@@ -1,9 +1,10 @@
 # Packages the addon with the BigWigs packager.
 # A tag publishes only once it has proven itself a release: its commit is on
-# main, the changelog starts with its entry and the TOC leaves the version to
-# the packager (.github/scripts/verify-release.sh), and the checks pass
-# (check.yml). Then the package is built and uploaded to CurseForge, Wago and
-# GitHub Releases; a tag containing "alpha" becomes an alpha file.
+# main (an alpha or beta may also come from a hotfix branch), the changelog
+# starts with its entry and the TOC leaves the version to the packager
+# (.github/scripts/verify-release.sh), and the checks pass (check.yml). Then
+# the package is built and uploaded to CurseForge, Wago and GitHub Releases; a
+# tag containing "alpha" becomes an alpha file, one containing "beta" a beta.
 # A tag is published by a manual run on it with publish set, which the tag
 # workflow (tag.yml) starts after a merge into main, or by pushing it by hand.
 # A manual run without publish only builds the package and attaches the zip
